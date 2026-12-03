@@ -287,7 +287,7 @@ try {
         Authorization::requireAnyPermission($user, ['voir_approvisionnements', 'voir_comptabilite']);
         $sql = "SELECT a.achat_id,a.purchase_no,a.purchase_date,a.total_amount,a.amount_paid,a.monais,a.succursale_id,s.name AS branch_name,f.name AS supplier_name FROM achats a JOIN succursales s ON s.succursale_id=a.succursale_id AND s.entreprise_id=a.entreprise_id JOIN fournisseurs f ON f.fournisseur_id=a.fournisseur_id AND f.entreprise_id=a.entreprise_id WHERE a.entreprise_id=? AND a.movement_type='IN' AND a.status='RECEIVED' AND a.amount_paid<a.total_amount";
         if ($branchId !== null) $sql .= ' AND a.succursale_id=?';
-        $sql .= ' ORDER BY a.purchase_date,a.achat_id';
+        $sql .= ' ORDER BY a.purchase_date DESC,a.achat_id DESC';
         $query=$db->prepare($sql);
         if ($branchId === null) $query->bind_param('i',$enterpriseId); else $query->bind_param('ii',$enterpriseId,$branchId);
         $query->execute();
@@ -599,7 +599,7 @@ try {
         if($search!=='')$where.=' AND ('.implode(' LIKE ? OR ',$pendingSearchFields).' LIKE ?)';
         $pendingParams=[$enterpriseId];if($branchId!==null)$pendingParams[]=$branchId;if($search!=='')foreach($pendingSearchFields as $_)$pendingParams[]='%'.$search.'%';
         $count=$db->prepare('SELECT COUNT(*) AS total FROM ventes v '.$pendingJoins.' WHERE '.$where);$bindParams($count,$pendingParams);$count->execute();$total=(int)($count->get_result()->fetch_assoc()['total']??0);
-        $sql='SELECT v.vente_id,v.invoice_no,v.sale_date,v.total_amount,v.amount_paid,v.monais,v.status,v.succursale_id,COALESCE(NULLIF(v.client_comptoir_name, \'\'),cl.name) AS client_name,u.full_name AS seller FROM ventes v '.$pendingJoins.' WHERE '.$where.' ORDER BY v.sale_date ASC,v.vente_id ASC LIMIT ? OFFSET ?';$q=$db->prepare($sql);$bindParams($q,[...$pendingParams,$perPage,$offset]);$q->execute();$salesRows=$attachCurrencyTotals($q->get_result()->fetch_all(MYSQLI_ASSOC));JsonResponse::send(['success'=>true,'data'=>$salesRows,'pagination'=>['page'=>$page,'per_page'=>$perPage,'total'=>$total,'pages'=>max(1,(int)ceil($total/$perPage))]]);
+        $sql='SELECT v.vente_id,v.invoice_no,v.sale_date,v.total_amount,v.amount_paid,v.monais,v.status,v.succursale_id,COALESCE(NULLIF(v.client_comptoir_name, \'\'),cl.name) AS client_name,u.full_name AS seller FROM ventes v '.$pendingJoins.' WHERE '.$where.' ORDER BY v.sale_date DESC,v.vente_id DESC LIMIT ? OFFSET ?';$q=$db->prepare($sql);$bindParams($q,[...$pendingParams,$perPage,$offset]);$q->execute();$salesRows=$attachCurrencyTotals($q->get_result()->fetch_all(MYSQLI_ASSOC));JsonResponse::send(['success'=>true,'data'=>$salesRows,'pagination'=>['page'=>$page,'per_page'=>$perPage,'total'=>$total,'pages'=>max(1,(int)ceil($total/$perPage))]]);
     }
 
     if ($action === 'procurement-summary') {
