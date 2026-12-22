@@ -289,3 +289,28 @@ button[data-purchase-voucher]:focus-visible { outline: 2px solid #147c70; outlin
 .scanner-dialog [data-scanner-video][hidden] { display:none; }
 .scanner-dialog [data-scanner-status] { margin:0 0 12px; }
 .dark-theme .barcode-scan-button { border-color:#416e61; background:#294b41; color:#a8dfcd; }
+button[data-sale-edit] {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  margin: 2px;
+  padding: 6px;
+  place-items: center;
+  border: 1px solid #cfe4db;
+  border-radius: 7px;
+  background: #edf7f2;
+  color: #126b5e;
+  vertical-align: middle;
+}
+button[data-sale-edit] svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button[data-sale-edit]:hover { background: #dcefe7; }
+button[data-sale-edit]:focus-visible { outline: 2px solid #147c70; outline-offset: 2px; }
+.dark-theme button[data-sale-edit] { border-color: #416e61; background: #294b41; color: #a8dfcd; }

@@ -84,6 +84,288 @@ final class SalesService
             $this->db->commit();return $saleId;
         } catch(\Throwable $e) { $this->db->rollback(); throw $e; }
     }
+
+    public function updatePendingSale(array $actor, int $saleId, array $data): void
+    {
+        $enterprise = (int) $actor['entreprise_id'];
+        $user = (int) $actor['id'];
+        $branch = (int) ($data['succursale_id'] ?? $actor['succursale_id'] ?? 0);
+        $clientId = isset($data['client_id']) && $data['client_id'] !== '' ? (int) $data['client_id'] : null;
+        $clientName = $clientId === null ? trim((string) ($data['client_comptoir_name'] ?? '')) : null;
+        $invoice = trim((string) ($data['invoice_no'] ?? ''));
+        $lines = $data['items'] ?? [];
+        $serviceLines = $data['service_items'] ?? [];
+
+        if ($saleId < 1 || $branch < 1 || $invoice === '' || !is_array($lines) || !is_array($serviceLines) || (!count($lines) && !count($serviceLines))) {
+            throw new RuntimeException('Succursale, référence et au moins un article sont requis.');
+        }
+        if ($clientId === null && $clientName === '') {
+            throw new RuntimeException('Le nom du client comptoir est obligatoire.');
+        }
+        if ($clientName !== null && mb_strlen($clientName, 'UTF-8') > 100) {
+            throw new RuntimeException('Le nom du client comptoir ne peut pas dépasser 100 caractères.');
+        }
+
+        $this->db->begin_transaction();
+        try {
+            $saleQuery = $this->db->prepare('SELECT succursale_id,status,amount_paid FROM ventes WHERE vente_id=? AND entreprise_id=? LIMIT 1 FOR UPDATE');
+            $saleQuery->bind_param('ii', $saleId, $enterprise);
+            $saleQuery->execute();
+            $sale = $saleQuery->get_result()->fetch_assoc();
+            if (!$sale) {
+                throw new RuntimeException('Vente introuvable.');
+            }
+            if ((int) ($actor['succursale_id'] ?? 0) > 0 && (int) $actor['succursale_id'] !== (int) $sale['succursale_id']) {
+                throw new RuntimeException('Accès limité à une autre succursale.');
+            }
+            if ($sale['status'] !== 'PENDING' || (float) $sale['amount_paid'] > 0) {
+                throw new RuntimeException('Cette facture ne peut plus être modifiée après un paiement.');
+            }
+            $paymentQuery = $this->db->prepare('SELECT paiement_id FROM paiements_ventes WHERE entreprise_id=? AND vente_id=? LIMIT 1 FOR UPDATE');
+            $paymentQuery->bind_param('ii', $enterprise, $saleId);
+            $paymentQuery->execute();
+            if ($paymentQuery->get_result()->fetch_assoc()) {
+                throw new RuntimeException('Cette facture ne peut plus être modifiée après un paiement.');
+            }
+
+            $branchQuery = $this->db->prepare('SELECT succursale_id FROM succursales WHERE succursale_id=? AND entreprise_id=? LIMIT 1');
+            $branchQuery->bind_param('ii', $branch, $enterprise);
+            $branchQuery->execute();
+            if (!$branchQuery->get_result()->fetch_assoc()) {
+                throw new RuntimeException('Succursale inconnue dans votre entreprise.');
+            }
+            $duplicateQuery = $this->db->prepare('SELECT vente_id FROM ventes WHERE entreprise_id=? AND invoice_no=? AND vente_id<>? LIMIT 1');
+            $duplicateQuery->bind_param('isi', $enterprise, $invoice, $saleId);
+            $duplicateQuery->execute();
+            if ($duplicateQuery->get_result()->fetch_assoc()) {
+                throw new RuntimeException('Cette référence de facture existe déjà.');
+            }
+            if ($clientId !== null) {
+                $clientQuery = $this->db->prepare('SELECT client_id FROM clients WHERE client_id=? AND entreprise_id=? LIMIT 1');
+                $clientQuery->bind_param('ii', $clientId, $enterprise);
+                $clientQuery->execute();
+                if (!$clientQuery->get_result()->fetch_assoc()) {
+                    throw new RuntimeException('Client inconnu dans votre entreprise.');
+                }
+            }
+
+            $oldDetailsQuery = $this->db->prepare('SELECT vente_detail_id,produit_id,quantity FROM vente_details WHERE entreprise_id=? AND vente_id=? FOR UPDATE');
+            $oldDetailsQuery->bind_param('ii', $enterprise, $saleId);
+            $oldDetailsQuery->execute();
+            foreach ($oldDetailsQuery->get_result()->fetch_all(MYSQLI_ASSOC) as $oldDetail) {
+                $productId = (int) $oldDetail['produit_id'];
+                $quantity = (float) $oldDetail['quantity'];
+                $detailId = (int) $oldDetail['vente_detail_id'];
+                $oldBranch = (int) $sale['succursale_id'];
+                $stockQuery = $this->db->prepare('SELECT quantity FROM stocks WHERE entreprise_id=? AND succursale_id=? AND produit_id=? FOR UPDATE');
+                $stockQuery->bind_param('iii', $enterprise, $oldBranch, $productId);
+                $stockQuery->execute();
+                $before = (float) (($stockQuery->get_result()->fetch_assoc()['quantity'] ?? 0));
+                $stockUpdate = $this->db->prepare('INSERT INTO stocks (entreprise_id,succursale_id,produit_id,quantity) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity+VALUES(quantity)');
+                $stockUpdate->bind_param('iiid', $enterprise, $oldBranch, $productId, $quantity);
+                $stockUpdate->execute();
+
+                $lotsQuery = $this->db->prepare('SELECT achat_detail_id,quantity FROM vente_detail_lots WHERE entreprise_id=? AND vente_detail_id=? FOR UPDATE');
+                $lotsQuery->bind_param('ii', $enterprise, $detailId);
+                $lotsQuery->execute();
+                foreach ($lotsQuery->get_result()->fetch_all(MYSQLI_ASSOC) as $lot) {
+                    $lotId = (int) $lot['achat_detail_id'];
+                    $lotQuantity = (float) $lot['quantity'];
+                    $restoreLot = $this->db->prepare('UPDATE achat_details SET quantity_out=GREATEST(0,quantity_out-?) WHERE entreprise_id=? AND achat_detail_id=?');
+                    $restoreLot->bind_param('dii', $lotQuantity, $enterprise, $lotId);
+                    $restoreLot->execute();
+                }
+
+                $movementType = 'ENTREE';
+                $referenceType = 'MODIFICATION_VENTE';
+                $note = 'Restitution avant modification de la vente '.$saleId;
+                $after = $before + $quantity;
+                $ledger = $this->db->prepare('INSERT INTO mouvements_stock (entreprise_id,succursale_id,produit_id,user_id,movement_type,quantity_before,quantity_moved,quantity_after,reference_type,reference_id,note) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+                $ledger->bind_param('iiiisdddiss', $enterprise, $oldBranch, $productId, $user, $movementType, $before, $quantity, $after, $referenceType, $saleId, $note);
+                $ledger->execute();
+            }
+
+            $preparedProducts = [];
+            $currencyTotals = [];
+            foreach ($lines as $line) {
+                $productId = (int) ($line['produit_id'] ?? 0);
+                $quantity = (float) ($line['quantity'] ?? 0);
+                $discountEnabled = !empty($line['discount_enabled']);
+                $discount = (float) ($discountEnabled ? ($line['discount_amount'] ?? 0) : 0);
+                if ($productId < 1 || !is_finite($quantity) || $quantity <= 0 || abs($quantity - round($quantity, 3)) > 0.0000001 || !is_finite($discount) || $discount < 0) {
+                    throw new RuntimeException('Vérifiez les produits, quantités et réductions.');
+                }
+                $productQuery = $this->db->prepare('SELECT produit_id,name,sku,unit_price,monais,est_perisable,quantite_fractionnaire,succursale_origine_id FROM produits WHERE produit_id=? AND entreprise_id=? AND is_active=1 LIMIT 1');
+                $productQuery->bind_param('ii', $productId, $enterprise);
+                $productQuery->execute();
+                $product = $productQuery->get_result()->fetch_assoc();
+                if (!$product) {
+                    throw new RuntimeException('Un produit choisi est introuvable ou inactif.');
+                }
+                if ((int) $product['quantite_fractionnaire'] !== 1 && floor($quantity) !== $quantity) {
+                    throw new RuntimeException('Ce produit se vend uniquement en quantité entière : '.$product['name'].'.');
+                }
+                if (!Authorization::canUseProductFromBranch($actor, (int) $product['succursale_origine_id'])) {
+                    throw new RuntimeException('Accès limité à votre succursale : ce produit n’est pas accessible.');
+                }
+                $productCurrency = (string) $product['monais'];
+                $unitPrice = (float) $product['unit_price'];
+                if (array_key_exists('unit_price', $line)) {
+                    if (!is_numeric($line['unit_price']) || (float) $line['unit_price'] <= 0) {
+                        throw new RuntimeException('Saisissez un prix de vente positif pour '.$product['name'].'.');
+                    }
+                    $unitPrice = round((float) $line['unit_price'], 2);
+                } elseif ($unitPrice <= 0) {
+                    throw new RuntimeException('Saisissez un prix de vente positif pour '.$product['name'].'.');
+                }
+                $gross = round($unitPrice * $quantity, 2);
+                $discount = round($discount, 2);
+                if ($discount > $gross) {
+                    throw new RuntimeException('La réduction ne peut pas dépasser le total de '.$product['name'].'.');
+                }
+                $discountPercent = $gross > 0 ? round($discount * 100 / $gross, 2) : 0.0;
+                $subtotal = round($gross - $discount, 2);
+                $currencyTotals[$productCurrency] = round(($currencyTotals[$productCurrency] ?? 0) + $subtotal, 2);
+                $preparedProducts[] = ['product' => $product, 'product_id' => $productId, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'discount_percent' => $discountPercent, 'discount_amount' => $discount, 'subtotal' => $subtotal, 'monais' => $productCurrency];
+            }
+
+            $preparedServices = [];
+            foreach ($serviceLines as $line) {
+                $name = trim((string) ($line['service_name'] ?? ''));
+                $quantity = (float) ($line['quantity'] ?? 0);
+                $unitPrice = (float) ($line['unit_price'] ?? 0);
+                $currency = trim((string) ($line['monais'] ?? ''));
+                $discount = (float) ($line['discount_amount'] ?? 0);
+                if ($name === '' || mb_strlen($name, 'UTF-8') > 150 || !is_finite($quantity) || $quantity <= 0 || !is_finite($unitPrice) || $unitPrice <= 0 || $currency === '' || !is_finite($discount)) {
+                    throw new RuntimeException('Vérifiez le service, la quantité, le prix et la monnaie.');
+                }
+                $gross = round($quantity * $unitPrice, 2);
+                if ($discount < 0 || $discount > $gross) {
+                    throw new RuntimeException('La remise ne peut pas dépasser le montant du service.');
+                }
+                $currencyQuery = $this->db->prepare('SELECT type_monais FROM tb_monais WHERE type_monais=? LIMIT 1');
+                $currencyQuery->bind_param('s', $currency);
+                $currencyQuery->execute();
+                if (!$currencyQuery->get_result()->fetch_assoc()) {
+                    throw new RuntimeException('Monnaie de service inconnue ou inactive.');
+                }
+                $discount = round($discount, 2);
+                $discountPercent = $gross > 0 ? round($discount * 100 / $gross, 2) : 0.0;
+                $subtotal = round($gross - $discount, 2);
+                $currencyTotals[$currency] = round(($currencyTotals[$currency] ?? 0) + $subtotal, 2);
+                $preparedServices[] = [$name, $quantity, $unitPrice, $discountPercent, $discount, $currency, $subtotal];
+            }
+
+            $oldDetailsDelete = $this->db->prepare('DELETE FROM vente_details WHERE entreprise_id=? AND vente_id=?');
+            $oldDetailsDelete->bind_param('ii', $enterprise, $saleId);
+            $oldDetailsDelete->execute();
+            $oldServicesDelete = $this->db->prepare('DELETE FROM vente_service_details WHERE entreprise_id=? AND vente_id=?');
+            $oldServicesDelete->bind_param('ii', $enterprise, $saleId);
+            $oldServicesDelete->execute();
+            $oldTotalsDelete = $this->db->prepare('DELETE FROM vente_totaux_monnaies WHERE entreprise_id=? AND vente_id=?');
+            $oldTotalsDelete->bind_param('ii', $enterprise, $saleId);
+            $oldTotalsDelete->execute();
+
+            $singleCurrency = count($currencyTotals) === 1;
+            $saleCurrency = $singleCurrency ? (string) array_key_first($currencyTotals) : null;
+            $legacyTotal = $singleCurrency ? (float) $currencyTotals[$saleCurrency] : 0.0;
+            $saleUpdate = $this->db->prepare('UPDATE ventes SET succursale_id=?,client_id=?,client_comptoir_name=?,invoice_no=?,total_amount=?,monais=?,amount_paid=0,status=\'PENDING\' WHERE vente_id=? AND entreprise_id=? AND status=\'PENDING\' AND amount_paid<=0');
+            $saleUpdate->bind_param('iissdsii', $branch, $clientId, $clientName, $invoice, $legacyTotal, $saleCurrency, $saleId, $enterprise);
+            $saleUpdate->execute();
+
+            $totalInsert = $this->db->prepare('INSERT INTO vente_totaux_monnaies (entreprise_id,vente_id,monais,total_amount,amount_paid) VALUES (?,?,?,?,0)');
+            foreach ($currencyTotals as $currency => $amount) {
+                $totalInsert->bind_param('iisd', $enterprise, $saleId, $currency, $amount);
+                $totalInsert->execute();
+            }
+            foreach ($preparedProducts as $item) {
+                $productId = $item['product_id'];
+                $quantity = $item['quantity'];
+                $product = $item['product'];
+                $branchStockQuery = $this->db->prepare('SELECT quantity FROM stocks WHERE entreprise_id=? AND succursale_id=? AND produit_id=? FOR UPDATE');
+                $branchStockQuery->bind_param('iii', $enterprise, $branch, $productId);
+                $branchStockQuery->execute();
+                $stockRow = $branchStockQuery->get_result()->fetch_assoc();
+                $before = (float) ($stockRow['quantity'] ?? 0);
+                if ((int) $product['est_perisable'] === 1) {
+                    $lotStockQuery = $this->db->prepare("SELECT COALESCE(SUM(CASE WHEN d.date_expiration>=CURDATE() THEN d.quantity-d.quantity_out ELSE 0 END),0) AS available_quantity,COALESCE(SUM(d.quantity-d.quantity_out),0) AS on_hand_quantity FROM achat_details d JOIN achats a ON a.achat_id=d.achat_id AND a.entreprise_id=d.entreprise_id WHERE d.entreprise_id=? AND d.produit_id=? AND a.succursale_id=? AND a.movement_type='IN' AND a.status='RECEIVED'");
+                    $lotStockQuery->bind_param('iii', $enterprise, $productId, $branch);
+                    $lotStockQuery->execute();
+                    $lotStock = $lotStockQuery->get_result()->fetch_assoc() ?: [];
+                    if ((float) ($lotStock['available_quantity'] ?? 0) < $quantity) {
+                        throw new RuntimeException('Stock insuffisant dans les lots non expirés de '.$product['name'].'.');
+                    }
+                    $before = (float) ($lotStock['on_hand_quantity'] ?? 0);
+                } elseif ($before < $quantity) {
+                    throw new RuntimeException('Stock insuffisant pour '.$product['name'].'.');
+                }
+
+                $detail = $this->db->prepare('INSERT INTO vente_details (entreprise_id,vente_id,produit_id,monais,quantity,unit_price,discount_percent,subtotal,discount_amount) VALUES (?,?,?,?,?,?,?,?,?)');
+                $detail->bind_param('iiisddddd', $enterprise, $saleId, $productId, $item['monais'], $quantity, $item['unit_price'], $item['discount_percent'], $item['subtotal'], $item['discount_amount']);
+                $detail->execute();
+                $detailId = (int) $this->db->insert_id;
+                if ((int) $product['est_perisable'] === 1) {
+                    $lotsQuery = $this->db->prepare("SELECT d.achat_detail_id,d.quantity,d.quantity_out FROM achat_details d JOIN achats a ON a.achat_id=d.achat_id AND a.entreprise_id=d.entreprise_id WHERE d.entreprise_id=? AND d.produit_id=? AND a.succursale_id=? AND a.movement_type='IN' AND a.status='RECEIVED' AND d.date_expiration>=CURDATE() AND d.quantity>d.quantity_out ORDER BY d.date_expiration,d.achat_detail_id FOR UPDATE");
+                    $lotsQuery->bind_param('iii', $enterprise, $productId, $branch);
+                    $lotsQuery->execute();
+                    $remaining = $quantity;
+                    foreach ($lotsQuery->get_result()->fetch_all(MYSQLI_ASSOC) as $lot) {
+                        $take = min($remaining, (float) $lot['quantity'] - (float) $lot['quantity_out']);
+                        if ($take <= 0) {
+                            continue;
+                        }
+                        $lotId = (int) $lot['achat_detail_id'];
+                        $lotUpdate = $this->db->prepare('UPDATE achat_details SET quantity_out=quantity_out+? WHERE achat_detail_id=? AND entreprise_id=? AND quantity-quantity_out>=?');
+                        $lotUpdate->bind_param('didi', $take, $lotId, $enterprise, $take);
+                        $lotUpdate->execute();
+                        if ($lotUpdate->affected_rows !== 1) {
+                            throw new RuntimeException('Un lot a changé pendant la modification. Recommencez.');
+                        }
+                        $allocation = $this->db->prepare('INSERT INTO vente_detail_lots (entreprise_id,vente_detail_id,achat_detail_id,quantity) VALUES (?,?,?,?)');
+                        $allocation->bind_param('iiid', $enterprise, $detailId, $lotId, $take);
+                        $allocation->execute();
+                        $remaining -= $take;
+                        if ($remaining <= 0) {
+                            break;
+                        }
+                    }
+                    if ($remaining > 0) {
+                        throw new RuntimeException('Lots non périmés insuffisants pour '.$product['name'].'.');
+                    }
+                    $stockUpdate = $this->db->prepare('INSERT INTO stocks (entreprise_id,succursale_id,produit_id,quantity) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE quantity=VALUES(quantity)');
+                    $after = $before - $quantity;
+                    $stockUpdate->bind_param('iiid', $enterprise, $branch, $productId, $after);
+                    $stockUpdate->execute();
+                } else {
+                    $stockUpdate = $this->db->prepare('UPDATE stocks SET quantity=quantity-? WHERE entreprise_id=? AND succursale_id=? AND produit_id=? AND quantity>=?');
+                    $stockUpdate->bind_param('diiid', $quantity, $enterprise, $branch, $productId, $quantity);
+                    $stockUpdate->execute();
+                    if ($stockUpdate->affected_rows !== 1) {
+                        throw new RuntimeException('Stock insuffisant pour '.$product['name'].'.');
+                    }
+                    $after = $before - $quantity;
+                }
+                $movementType = 'SORTIE';
+                $referenceType = 'VENTE';
+                $note = 'Vente '.$invoice.' (modifiée)';
+                $ledger = $this->db->prepare('INSERT INTO mouvements_stock (entreprise_id,succursale_id,produit_id,user_id,movement_type,quantity_before,quantity_moved,quantity_after,reference_type,reference_id,note) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+                $ledger->bind_param('iiiisdddiss', $enterprise, $branch, $productId, $user, $movementType, $before, $quantity, $after, $referenceType, $saleId, $note);
+                $ledger->execute();
+            }
+            if ($preparedServices !== []) {
+                $serviceInsert = $this->db->prepare('INSERT INTO vente_service_details (entreprise_id,vente_id,service_name,quantity,unit_price,discount_percent,discount_amount,monais,subtotal) VALUES (?,?,?,?,?,?,?,?,?)');
+                foreach ($preparedServices as [$name, $quantity, $unitPrice, $discountPercent, $discount, $currency, $subtotal]) {
+                    $serviceInsert->bind_param('iisddddsd', $enterprise, $saleId, $name, $quantity, $unitPrice, $discountPercent, $discount, $currency, $subtotal);
+                    $serviceInsert->execute();
+                }
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
     public function collectPayment(array $actor, int $saleId, string $currency, float $amount, string $receivedCurrency, int $paymentModeId, ?int $cashId, string $reference = '', ?int $bankId = null): bool
     {
         $currency=trim($currency);$receivedCurrency=trim($receivedCurrency);

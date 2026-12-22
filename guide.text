@@ -48,7 +48,9 @@ migration 036 ajoute le suivi des dettes accordees depuis la caisse et de leurs
 remboursements. La migration 037 ajoute la monnaie et le montant recus ainsi que
 le taux utilise pour les remboursements. La migration 038 augmente la capacite
 des champs telephone pour les numeros normalises. Appliquer ces migrations avant
-d'utiliser la gestion des dettes.
+d'utiliser la gestion des dettes. La migration 054 rend facultative l'ancienne
+colonne abbreviation des unites de mesure, apres migration de ses valeurs vers
+symbole; l'appliquer aux bases qui conservent cette ancienne colonne.
 
 Les rapports PDF utilisent FPDF. Apres avoir installe Composer, executer
 `composer install` a la racine du projet pour installer cette dependance. Les
