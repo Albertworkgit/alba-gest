@@ -642,6 +642,36 @@ try {
         }
         $id=(new SalesService(Database::connection()))->create($actor,$body); JsonResponse::send(['success'=>true,'data'=>['vente_id'=>$id]],201);
     }
+    if ($action === 'sale-details' && $method === 'GET') {
+        $actor=AuthGuard::requireAuthenticated(); if(!$actor||$actor['type']!=='user') JsonResponse::error('Action réservée à un utilisateur d’entreprise.',403);
+        Authorization::requirePermission($actor,'modifier_ventes');
+        $saleId=(int)($_GET['vente_id']??0);if($saleId<1)JsonResponse::error('Identifiant de facture requis.',422);
+        $db=Database::connection();$enterprise=(int)$actor['entreprise_id'];$branch=Authorization::branchId($actor,null);
+        $saleQuery=$db->prepare('SELECT v.vente_id,v.succursale_id,v.client_id,v.client_comptoir_name,v.invoice_no,v.status,v.amount_paid FROM ventes v WHERE v.vente_id=? AND v.entreprise_id=?'.($branch!==null?' AND v.succursale_id=?':'').' LIMIT 1');
+        if($branch===null)$saleQuery->bind_param('ii',$saleId,$enterprise);else$saleQuery->bind_param('iii',$saleId,$enterprise,$branch);
+        $saleQuery->execute();$sale=$saleQuery->get_result()->fetch_assoc();
+        if(!$sale)JsonResponse::error('Facture introuvable.',404);
+        if($sale['status']!=='PENDING'||(float)$sale['amount_paid']>0)JsonResponse::error('Cette facture ne peut plus être modifiée après un paiement.',409);
+        $paymentQuery=$db->prepare('SELECT paiement_id FROM paiements_ventes WHERE entreprise_id=? AND vente_id=? LIMIT 1');
+        $paymentQuery->bind_param('ii',$enterprise,$saleId);$paymentQuery->execute();
+        if($paymentQuery->get_result()->fetch_assoc())JsonResponse::error('Cette facture ne peut plus être modifiée après un paiement.',409);
+        $itemsQuery=$db->prepare('SELECT produit_id,quantity,unit_price,discount_amount FROM vente_details WHERE entreprise_id=? AND vente_id=? ORDER BY vente_detail_id');
+        $itemsQuery->bind_param('ii',$enterprise,$saleId);$itemsQuery->execute();$items=$itemsQuery->get_result()->fetch_all(MYSQLI_ASSOC);
+        $serviceQuery=$db->prepare('SELECT service_name,quantity,unit_price,discount_amount,monais FROM vente_service_details WHERE entreprise_id=? AND vente_id=? ORDER BY vente_service_detail_id');
+        $serviceQuery->bind_param('ii',$enterprise,$saleId);$serviceQuery->execute();$services=$serviceQuery->get_result()->fetch_all(MYSQLI_ASSOC);
+        JsonResponse::send(['success'=>true,'data'=>['vente_id'=>(int)$sale['vente_id'],'succursale_id'=>(int)$sale['succursale_id'],'client_id'=>$sale['client_id']!==null?(int)$sale['client_id']:null,'client_comptoir_name'=>(string)($sale['client_comptoir_name']??''),'invoice_no'=>(string)$sale['invoice_no'],'items'=>$items,'service_items'=>$services]]);
+    }
+    if ($action === 'update-sale' && in_array($method,['PUT','PATCH'],true)) {
+        $actor=AuthGuard::requireAuthenticated(); if(!$actor||$actor['type']!=='user') JsonResponse::error('Action réservée à un utilisateur d’entreprise.',403);
+        Authorization::requirePermission($actor,'modifier_ventes');$body=json_decode((string)file_get_contents('php://input'),true)?:[];
+        $requested=isset($body['succursale_id'])?(int)$body['succursale_id']:null;$allowed=Authorization::branchId($actor,$requested);if($allowed!==null)$body['succursale_id']=$allowed;
+        if(!empty($body['service_items'])) {
+            $saleBranchId=(int)($body['succursale_id']??$actor['succursale_id']??0);
+            (new ServiceSalesSettingsService(Database::connection()))->requireAllowed((int)$actor['entreprise_id'],$saleBranchId);
+        }
+        (new SalesService(Database::connection()))->updatePendingSale($actor,(int)($body['vente_id']??0),$body);
+        JsonResponse::send(['success'=>true,'message'=>'Facture modifiée.']);
+    }
     if ($action === 'create-service-sale' && $method === 'POST') {
         $actor=AuthGuard::requireAuthenticated();if(!$actor||$actor['type']!=='user')JsonResponse::error('Action réservée à un utilisateur d’entreprise.',403);
         Authorization::requirePermission($actor,'creer_ventes');$body=json_decode((string)file_get_contents('php://input'),true)?:[];$requested=isset($body['succursale_id'])?(int)$body['succursale_id']:null;$allowed=Authorization::branchId($actor,$requested);if($allowed!==null)$body['succursale_id']=$allowed;
