@@ -36,6 +36,9 @@ final class Session
             'full_name' => $user['full_name'] ?? $user['email'],
             'enterprise_name' => $user['enterprise_name'] ?? null,
             'modules_autorises' => is_array($modulesAutorises) ? array_values(array_unique($modulesAutorises)) : [],
+            'trial_active' => !empty($user['trial_active']),
+            'trial_days_remaining' => (int) ($user['trial_days_remaining'] ?? 0),
+            'trial_ends_at' => $user['trial_ends_at'] ?? null,
         ];
     }
 

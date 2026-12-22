@@ -54,7 +54,7 @@ final class EmailNotificationService
         $address = trim((string) ($registration['address'] ?? ''));
         $mailer->Subject = 'Nouvelle demande de création d’entreprise';
         $mailer->Body = implode("\n", [
-            'Une nouvelle demande d’inscription d’entreprise a été reçue.',
+            'Une nouvelle entreprise commence un essai gratuit de 7 jours à compter de son inscription.',
             '',
             'Entreprise : ' . $enterpriseName,
             'Responsable : ' . $contactName,
@@ -62,7 +62,7 @@ final class EmailNotificationService
             'Téléphone : ' . ($phone !== '' ? $phone : 'Non renseigné'),
             'Adresse : ' . ($address !== '' ? $address : 'Non renseignée'),
             '',
-            'Connectez-vous à ALBA-GEST pour examiner et activer cette demande.',
+            'Connectez-vous à ALBA-GEST pour examiner l’entreprise et l’activer avant la fin de l’essai.',
         ]);
         if (filter_var($contactEmail, FILTER_VALIDATE_EMAIL)) $mailer->addReplyTo($contactEmail, $contactName);
         $mailer->send();

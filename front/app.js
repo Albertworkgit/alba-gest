@@ -3274,9 +3274,11 @@ async function loadSession() {
   try {
     const response = await fetch('../backend/public/auth.php?action=me', {credentials:'include'});
     const result = await readJson(response);
-    if (response.status === 401 || (response.ok && result.success && !result.data)) {
+    const enterpriseAccessBlocked = response.status === 403 && String(result.message || '').includes('Accès refusé');
+    if (response.status === 401 || enterpriseAccessBlocked || (response.ok && result.success && !result.data)) {
       const paymentInvoiceId = Number(new URLSearchParams(window.location.search).get('payment_invoice') || 0);
       const loginUrl = new URL('login.html', window.location.href);
+      if (enterpriseAccessBlocked) loginUrl.searchParams.set('reason', 'enterprise-access');
       if (Number.isSafeInteger(paymentInvoiceId) && paymentInvoiceId > 0) {
         loginUrl.searchParams.set('payment_invoice', String(paymentInvoiceId));
       }
@@ -3287,6 +3289,12 @@ async function loadSession() {
     const user = result.data;
     if (user.type === 'super_admin') { window.location.replace('superadmin.html'); return; }
     sessionUser = user;
+    const trialBanner = document.getElementById('trial-banner');
+    if (trialBanner) {
+      const trialDays = Math.max(1, Number(user.trial_days_remaining) || 1);
+      trialBanner.textContent = `Essai gratuit : il vous reste ${trialDays} jour${trialDays > 1 ? 's' : ''} d’utilisation. L’accès sera suspendu à la fin de l’essai si le super administrateur n’active pas l’entreprise.`;
+      trialBanner.hidden = !user.trial_active;
+    }
     applyEnterpriseTheme(user.interface_theme || user.enterprise_theme_color);
     const localLanguage = localStorage.getItem('westock-language');
     const preferredLanguage = localLanguage || user.preferred_language || 'fr';

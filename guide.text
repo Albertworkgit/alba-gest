@@ -67,10 +67,13 @@ Un super administrateur connecte peut creer d'autres comptes dans le menu
 "Super administrateurs" de la page de super administration. Chaque nouveau
 compte doit avoir un email valide et un mot de passe d'au moins 8 caracteres.
 
-Une entreprise qui s'inscrit reste inactive jusqu'a son approbation par un
-super administrateur. Son premier utilisateur et sa succursale principale sont
-egalement crees lors de l'inscription. L'entreprise doit ensuite recevoir ses
-modules avant que ses utilisateurs puissent acceder a l'application.
+Une entreprise qui s'inscrit beneficie immediatement d'un essai gratuit de
+7 jours, avec acces a tous les modules. Son premier utilisateur et sa
+succursale principale sont crees lors de l'inscription. Le super administrateur
+doit activer l'entreprise avant la fin de l'essai pour maintenir son acces.
+Sans activation, l'acces est bloque a l'expiration. Le compte de l'entreprise
+affiche le nombre de jours restants; le super administrateur voit aussi cet
+etat dans la liste des entreprises.
 
 
 3. ESPACE ENTREPRISE
