@@ -1,0 +1,15 @@
+.git
+.gitignore
+.inspect_currency_rows.php
+fetch_assoc())
+guide.text
+**/node_modules
+front/build
+vendor
+db
+*.log
+.env
+.env.*
+backend/app-environment.example
+backend/email-environment.example
+backend/config.php.bak
