@@ -42,6 +42,7 @@ final class Authorization
     public static function moduleAllowed(array $user, string $module): bool
     {
         if (($user['type'] ?? '') === 'super_admin') return true;
+        if (!empty($user['trial_active'])) return true;
         $modules = $user['modules_autorises'] ?? [];
         return is_array($modules) && in_array($module, $modules, true);
     }

@@ -7,6 +7,7 @@ require_once __DIR__ . '/../Core/PhoneNumberNormalizer.php';
 require_once __DIR__ . '/../Core/JsonResponse.php';
 require_once __DIR__ . '/../Core/Session.php';
 require_once __DIR__ . '/../Core/AuthGuard.php';
+require_once __DIR__ . '/../Core/EnterpriseTrial.php';
 require_once __DIR__ . '/../Core/Authorization.php';
 require_once __DIR__ . '/../Services/AuthService.php';
 require_once __DIR__ . '/../Services/EmailNotificationService.php';
@@ -511,8 +512,8 @@ try {
         JsonResponse::send([
             'success' => true,
             'message' => $notificationSent
-                ? 'Votre demande a été enregistrée. Le super administrateur a été averti par email.'
-                : 'Votre demande a été enregistrée, mais la notification email n’a pas pu être envoyée. L’administrateur doit vérifier la configuration email.',
+                ? 'Votre entreprise bénéficie d’un essai gratuit de 7 jours. Le super administrateur a été averti par email et devra activer le compte avant la fin de l’essai.'
+                    : 'Votre entreprise bénéficie d’un essai gratuit de 7 jours, mais la notification email n’a pas pu être envoyée. L’administrateur doit vérifier la configuration email.',
             'data' => ['entreprise_id' => $enterpriseId, 'notification_sent' => $notificationSent],
             'warning' => $notificationError,
         ], 201);
@@ -802,6 +803,7 @@ try {
 
     if ($action === 'me' && $method === 'GET') {
         $current = Session::current();
+        if ($current && ($current['type'] ?? '') === 'user') $current = AuthGuard::requireAuthenticated();
         JsonResponse::send(['success' => true, 'data' => $current ? $service->sessionProfile($current) : null]);
     }
 

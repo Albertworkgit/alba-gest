@@ -5,9 +5,11 @@ namespace AlbaStock\Services;
 
 require_once __DIR__ . '/../Core/PhoneNumberNormalizer.php';
 require_once __DIR__ . '/../Core/Authorization.php';
+require_once __DIR__ . '/../Core/EnterpriseTrial.php';
 
 use AlbaStock\Core\Database;
 use AlbaStock\Core\Authorization;
+use AlbaStock\Core\EnterpriseTrial;
 use AlbaStock\Core\PhoneNumberNormalizer;
 use AlbaStock\Core\Session;
 use mysqli;
@@ -106,12 +108,18 @@ final class AuthService
         return $this->loginUser($emailOrUsername, $password);
     }
 
-    // Authentifie uniquement un utilisateur rattaché à une entreprise active.
+    // Authentifie un utilisateur d’une entreprise active ou en période d’essai.
     public function loginUser(string $emailOrUsername, string $password): array
     {
         $user = $this->findUser($emailOrUsername);
         if (!$user || !password_verify($password, $user['password_hash'])) {
             throw new RuntimeException('Identifiants utilisateur incorrects ou compte non activé.');
+        }
+        if (!EnterpriseTrial::canAccess($user)) {
+            throw new RuntimeException(EnterpriseTrial::accessDeniedMessage($user));
+        }
+        if (!empty($user['trial_active'])) {
+            $user['modules_autorises'] = array_keys(Authorization::modules());
         }
         Session::login($user, 'user');
         return ['type' => 'user', 'user' => Session::current()];
@@ -231,7 +239,7 @@ final class AuthService
     // Retourne toutes les entreprises visibles par le super administrateur.
     public function enterprises(): array
     {
-        $result = $this->db->query('SELECT e.entreprise_id, e.name, e.activity_type, e.email, e.phone, e.is_active, e.created_at, e.max_succursales, (SELECT COUNT(*) FROM succursales s WHERE s.entreprise_id = e.entreprise_id) AS succursales_count, d.modules_autorises FROM entreprises e LEFT JOIN entreprise_droits_modules d ON d.entreprise_id = e.entreprise_id ORDER BY e.entreprise_id DESC');
+        $result = $this->db->query('SELECT e.entreprise_id, e.name, e.activity_type, e.email, e.phone, e.is_active, e.created_at, e.max_succursales, ' . EnterpriseTrial::selectSql() . ', (SELECT COUNT(*) FROM succursales s WHERE s.entreprise_id = e.entreprise_id) AS succursales_count, d.modules_autorises FROM entreprises e LEFT JOIN entreprise_droits_modules d ON d.entreprise_id = e.entreprise_id ORDER BY e.entreprise_id DESC');
         $enterprises = $result->fetch_all(MYSQLI_ASSOC);
         foreach ($enterprises as &$enterprise) {
             $modules = $enterprise['modules_autorises'] !== null
@@ -319,7 +327,7 @@ final class AuthService
         $logoColumn = $companyColumn('logo', 'enterprise_logo');
         $stampColumn = $companyColumn('cachet', 'enterprise_cachet');
         // Charge le nom de l'entreprise et de la succursale depuis la base, pas depuis le navigateur.
-        $statement = $this->db->prepare('SELECT u.full_name, u.username, u.email, u.succursale_id, u.preferred_language, u.interface_theme, s.est_sucursal_mere AS is_main_branch, s.qr_codes_enabled AS branch_qr_codes_enabled, s.vente_services_autorisee AS branch_service_sales_enabled, r.role_name, r.permissions, e.name AS enterprise_name, e.activity_type AS enterprise_activity_type, e.theme_color AS enterprise_theme_color, e.qr_codes_enabled AS enterprise_qr_codes_enabled, e.email AS enterprise_email, e.phone AS enterprise_phone, e.address AS enterprise_address, e.vente_services_autorisee AS enterprise_service_sales_enabled, ' . $rccmColumn . ', ' . $postalBoxColumn . ', ' . $logoColumn . ', ' . $stampColumn . ', s.name AS branch_name, (SELECT MIN(first_user.user_id) FROM users first_user WHERE first_user.entreprise_id = u.entreprise_id) AS first_user_id FROM users u INNER JOIN roles r ON r.role_id = u.role_id AND r.entreprise_id = u.entreprise_id INNER JOIN entreprises e ON e.entreprise_id = u.entreprise_id LEFT JOIN succursales s ON s.succursale_id = u.succursale_id AND s.entreprise_id = u.entreprise_id WHERE u.user_id = ? AND u.entreprise_id = ? AND u.is_active = 1 AND e.is_active = 1 LIMIT 1');
+        $statement = $this->db->prepare('SELECT u.full_name, u.username, u.email, u.succursale_id, u.preferred_language, u.interface_theme, s.est_sucursal_mere AS is_main_branch, s.qr_codes_enabled AS branch_qr_codes_enabled, s.vente_services_autorisee AS branch_service_sales_enabled, r.role_name, r.permissions, e.name AS enterprise_name, e.activity_type AS enterprise_activity_type, e.theme_color AS enterprise_theme_color, e.qr_codes_enabled AS enterprise_qr_codes_enabled, e.email AS enterprise_email, e.phone AS enterprise_phone, e.address AS enterprise_address, e.vente_services_autorisee AS enterprise_service_sales_enabled, ' . EnterpriseTrial::selectSql() . ', ' . $rccmColumn . ', ' . $postalBoxColumn . ', ' . $logoColumn . ', ' . $stampColumn . ', s.name AS branch_name, (SELECT MIN(first_user.user_id) FROM users first_user WHERE first_user.entreprise_id = u.entreprise_id) AS first_user_id FROM users u INNER JOIN roles r ON r.role_id = u.role_id AND r.entreprise_id = u.entreprise_id INNER JOIN entreprises e ON e.entreprise_id = u.entreprise_id LEFT JOIN succursales s ON s.succursale_id = u.succursale_id AND s.entreprise_id = u.entreprise_id WHERE u.user_id = ? AND u.entreprise_id = ? AND u.is_active = 1 LIMIT 1');
         $statement->bind_param('ii', $userId, $enterpriseId);
         $statement->execute();
         $profile = $statement->get_result()->fetch_assoc() ?: [];
@@ -352,7 +360,9 @@ final class AuthService
             'enterprise_qr_codes_enabled' => (bool) ($profile['enterprise_qr_codes_enabled'] ?? false),
             'branch_qr_codes_enabled' => (bool) ($profile['branch_qr_codes_enabled'] ?? false),
             'app_base_url' => defined('ALBA_STOCK_APP_BASE_URL') ? ALBA_STOCK_APP_BASE_URL : '',
-            'modules_autorises' => $this->enterpriseModules($enterpriseId),
+            'modules_autorises' => !empty($profile['trial_active'])
+                ? array_keys(Authorization::modules())
+                : $this->enterpriseModules($enterpriseId),
         ]);
     }
 
@@ -459,7 +469,7 @@ final class AuthService
         $this->db->begin_transaction();
         try {
             $status = $active ? 1 : 0;
-            $enterprise = $this->db->prepare('UPDATE entreprises SET is_active = ? WHERE entreprise_id = ?');
+            $enterprise = $this->db->prepare('UPDATE entreprises SET is_active = ?, trial_revoked_at = ' . ($active ? 'NULL' : 'NOW()') . ' WHERE entreprise_id = ?');
             $enterprise->bind_param('ii', $status, $enterpriseId);
             $enterprise->execute();
             $users = $this->db->prepare('UPDATE users SET is_active = ? WHERE entreprise_id = ?');
@@ -801,9 +811,9 @@ final class AuthService
 
         $this->db->begin_transaction();
         try {
-            // L’entreprise est inactive jusqu’à l’approbation du super administrateur.
+            // L’entreprise reste inactive, mais son essai gratuit commence dès sa création.
             $themeColor = $activityType === 'pharmaceutical' ? 'green' : 'teal';
-            $enterprise = $this->db->prepare('INSERT INTO entreprises (name, activity_type, theme_color, email, phone, address, is_active) VALUES (?, ?, ?, ?, ?, ?, 0)');
+            $enterprise = $this->db->prepare('INSERT INTO entreprises (name, activity_type, theme_color, email, phone, address, is_active, trial_started_at) VALUES (?, ?, ?, ?, ?, ?, 0, NOW())');
             $enterprise->bind_param('ssssss', $name, $activityType, $themeColor, $email, $phone, $address);
             $enterprise->execute();
             $enterpriseId = (int) $this->db->insert_id;
@@ -829,8 +839,8 @@ final class AuthService
             $role->execute();
             $roleId = (int) $this->db->insert_id;
 
-            // Le compte est également inactif tant que l’entreprise n’est pas validée.
-            $user = $this->db->prepare('INSERT INTO users (entreprise_id, succursale_id, role_id, username, email, password_hash, full_name, is_active, preferred_language) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)');
+            // Le compte du propriétaire est actif pendant l’essai, même si l’entreprise n’est pas encore activée.
+            $user = $this->db->prepare('INSERT INTO users (entreprise_id, succursale_id, role_id, username, email, password_hash, full_name, is_active, preferred_language) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)');
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $user->bind_param('iiisssss', $enterpriseId, $branchId, $roleId, $username, $email, $hash, $fullName, $language);
             $user->execute();
@@ -844,7 +854,7 @@ final class AuthService
 
     private function findUser(string $login): ?array
     {
-        $statement = $this->db->prepare('SELECT u.*, r.permissions, r.role_name, e.name AS enterprise_name FROM users u INNER JOIN entreprises e ON e.entreprise_id = u.entreprise_id INNER JOIN roles r ON r.role_id = u.role_id WHERE (u.email = ? OR u.username = ?) AND u.is_active = 1 AND e.is_active = 1 LIMIT 1');
+        $statement = $this->db->prepare('SELECT u.*, r.permissions, r.role_name, e.name AS enterprise_name, ' . EnterpriseTrial::selectSql() . ' FROM users u INNER JOIN entreprises e ON e.entreprise_id = u.entreprise_id INNER JOIN roles r ON r.role_id = u.role_id WHERE (u.email = ? OR u.username = ?) AND u.is_active = 1 LIMIT 1');
         $statement->bind_param('ss', $login, $login);
         $statement->execute();
         return $statement->get_result()->fetch_assoc() ?: null;

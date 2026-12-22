@@ -28,16 +28,16 @@ function RegisterPage() {
         <div className="auth-showcase-copy">
           <span className="auth-eyebrow">DÉMARREZ SIMPLEMENT</span>
           <h1>Une gestion plus claire,<br /><em>dès aujourd’hui.</em></h1>
-          <p>Créez l’espace de votre entreprise et centralisez le suivi de vos activités dans un outil unique.</p>
+          <p>Créez l’espace de votre entreprise et commencez à travailler gratuitement dès aujourd’hui.</p>
         </div>
         <div className="auth-feature-list">
           <div>
             <span>01</span>
-            <p><strong>Votre espace professionnel</strong><small>Un environnement dédié à votre entreprise et à votre équipe.</small></p>
+            <p><strong>Essai gratuit de 7 jours</strong><small>Accédez à tous les modules dès la création de votre entreprise.</small></p>
           </div>
           <div>
             <span>02</span>
-            <p><strong>Activation accompagnée</strong><small>Votre demande est examinée avant l’ouverture de l’accès.</small></p>
+            <p><strong>Après l’essai</strong><small>Le super administrateur devra activer votre entreprise pour continuer.</small></p>
           </div>
         </div>
         <p className="auth-copyright">ALBERT WORK · Solution de gestion</p>
@@ -45,7 +45,7 @@ function RegisterPage() {
       <section className="register-card">
         <div className="register-brand"><span>A</span>ALBA-GEST</div>
         <h1>Créer votre entreprise</h1>
-        <p>Renseignez vos informations pour envoyer une demande d’accès.</p>
+        <p>Renseignez vos informations pour démarrer votre essai gratuit de 7 jours.</p>
         <div className="register-message" id="register-message" role="status" aria-live="polite" />
         <form id="register-form">
           <div className="register-grid">
@@ -104,7 +104,7 @@ function RegisterPage() {
             </label>
           </div>
           <button className="register-submit">
-            Envoyer la demande <span aria-hidden="true">→</span>
+            Créer mon entreprise et démarrer l’essai <span aria-hidden="true">→</span>
           </button>
         </form>
         <p className="auth-form-footer">Vous avez déjà un compte ? <a href="login.html">Se connecter</a></p>
