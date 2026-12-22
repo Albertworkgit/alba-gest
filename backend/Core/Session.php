@@ -39,6 +39,10 @@ final class Session
             'trial_active' => !empty($user['trial_active']),
             'trial_days_remaining' => (int) ($user['trial_days_remaining'] ?? 0),
             'trial_ends_at' => $user['trial_ends_at'] ?? null,
+            'subscription_active' => !empty($user['subscription_active']),
+            'subscription_is_lifetime' => !empty($user['subscription_is_lifetime']),
+            'subscription_days_remaining' => (int) ($user['subscription_days_remaining'] ?? 0),
+            'subscription_expires_at' => $user['subscription_expires_at'] ?? null,
         ];
     }
 

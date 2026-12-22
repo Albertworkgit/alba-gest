@@ -8,6 +8,7 @@ const superAdminEditForm = document.getElementById('super-admin-edit-form');
 const moduleAccessForm = document.getElementById('module-access-form');
 const moduleAccessEnterprise = document.getElementById('module-access-enterprise');
 const moduleAccessList = document.getElementById('module-access-list');
+const trialDurationForm = document.getElementById('trial-duration-form');
 const currencyList = document.getElementById('currency-list');
 const currencyForm = document.getElementById('currency-form');
 const currencyCancel = document.getElementById('currency-cancel');
@@ -17,6 +18,13 @@ const datasetItemRows = document.getElementById('dataset-item-rows');
 const datasetPreviewMessage = document.getElementById('dataset-preview-message');
 const datasetSourceEnterprise = document.getElementById('dataset-source-enterprise');
 const datasetFromEnterprise = document.getElementById('dataset-from-enterprise');
+const enterpriseActivationModal = document.getElementById('enterprise-activation-modal');
+const enterpriseActivationForm = document.getElementById('enterprise-activation-form');
+const enterpriseDurationFields = document.getElementById('enterprise-duration-fields');
+const enterpriseLifetimeInput = enterpriseActivationForm.elements.namedItem('lifetime');
+const activationDurationInput = enterpriseActivationForm.elements.namedItem('duration_value');
+const activationDurationUnit = enterpriseActivationForm.elements.namedItem('duration_unit');
+let activatingEnterpriseId = 0;
 const message = document.getElementById('admin-message');
 const adminPageTitle = document.getElementById('admin-page-title');
 const adminPageDescription = document.getElementById('admin-page-description');
@@ -32,6 +40,7 @@ function setAdminView(viewName, updateAddress = true) {
     notifications: ['Notifications email', 'Gérez les adresses qui reçoivent les nouvelles demandes de création d’entreprise.'],
     'super-admins': ['Super administrateurs', 'Créez et consultez les comptes de super administration.'],
     modules: ['Droits des modules', 'Définissez les modules accessibles à chaque entreprise.'],
+    settings: ['Paramètres', 'Configurez la durée d’essai appliquée aux nouvelles entreprises.'],
     currencies: ['Monnaies disponibles', 'Gérez les monnaies proposées lors de la création des produits.'],
     datasets: ['Gestion des jeux de données', 'Constituez et publiez des modèles sectoriels réutilisables par les entreprises.'],
     profile: ['Mon profil', 'Modifiez votre identité et votre mot de passe super administrateur.']
@@ -43,6 +52,7 @@ function setAdminView(viewName, updateAddress = true) {
   adminPageDescription.textContent = views[viewName][1];
   if (updateAddress) window.history.replaceState({}, document.title, `${window.location.pathname}#${viewName}`);
   if (viewName === 'datasets') loadDatasets();
+  if (viewName === 'settings') loadTrialSettings().catch(error => notify(error.message));
 }
 
 const datasetSectors = {
@@ -402,6 +412,30 @@ async function loadRegistrationNotificationEmail() {
   document.getElementById('registration-notification-emails').value = (result.data.emails || []).join('\n');
 }
 
+async function loadTrialSettings() {
+  const result = await requestJson('../backend/public/auth.php?action=super-admin-trial-settings');
+  trialDurationForm.elements.namedItem('trial_duration_days').value = result.data.trial_duration_days;
+}
+
+trialDurationForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submitButton = trialDurationForm.querySelector('[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    const days = Number(trialDurationForm.elements.namedItem('trial_duration_days').value);
+    const result = await requestJson('../backend/public/auth.php?action=super-admin-trial-settings', {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({trial_duration_days: days})
+    });
+    notify(result.message);
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
 registrationNotificationForm.addEventListener('submit', async event => {
   event.preventDefault();
   const submitButton = registrationNotificationForm.querySelector('[type="submit"]');
@@ -429,6 +463,79 @@ async function requestJson(url, options = {}) {
   return result;
 }
 
+function formatEnterpriseDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || '').slice(0, 10));
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
+}
+
+function openEnterpriseActivation(enterpriseId, enterpriseName) {
+  activatingEnterpriseId = Number(enterpriseId);
+  enterpriseActivationForm.reset();
+  activationDurationInput.disabled = false;
+  activationDurationInput.required = true;
+  activationDurationUnit.disabled = false;
+  activationDurationInput.max = '1200';
+  enterpriseDurationFields.hidden = false;
+  document.getElementById('enterprise-activation-title').textContent = `Activer ${enterpriseName}`;
+  enterpriseActivationModal.hidden = false;
+  activationDurationInput.focus();
+}
+
+function closeEnterpriseActivation() {
+  activatingEnterpriseId = 0;
+  enterpriseActivationModal.hidden = true;
+}
+
+enterpriseLifetimeInput.addEventListener('change', () => {
+  const lifetime = enterpriseLifetimeInput.checked;
+  enterpriseDurationFields.hidden = lifetime;
+  activationDurationInput.disabled = lifetime;
+  activationDurationInput.required = !lifetime;
+  activationDurationUnit.disabled = lifetime;
+});
+
+activationDurationUnit.addEventListener('change', () => {
+  const maximum = activationDurationUnit.value === 'years' ? 100 : 1200;
+  activationDurationInput.max = String(maximum);
+  if (Number(activationDurationInput.value) > maximum) activationDurationInput.value = String(maximum);
+});
+
+document.getElementById('enterprise-activation-cancel').addEventListener('click', closeEnterpriseActivation);
+enterpriseActivationModal.addEventListener('click', event => {
+  if (event.target === enterpriseActivationModal) closeEnterpriseActivation();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !enterpriseActivationModal.hidden) closeEnterpriseActivation();
+});
+
+enterpriseActivationForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!activatingEnterpriseId) return;
+  const submitButton = enterpriseActivationForm.querySelector('[type="submit"]');
+  const duration = enterpriseLifetimeInput.checked
+    ? {type: 'lifetime'}
+    : {
+      type: 'fixed',
+      value: Number(activationDurationInput.value),
+      unit: activationDurationUnit.value,
+    };
+  submitButton.disabled = true;
+  try {
+    const result = await requestJson('../backend/public/auth.php?action=super-admin-enterprise-status', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({entreprise_id: activatingEnterpriseId, is_active: true, duration})
+    });
+    closeEnterpriseActivation();
+    notify(result.message);
+    await loadEnterprises();
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
 // Charge les entreprises et leurs boutons d'activation.
 async function loadEnterprises() {
   const result = await requestJson('../backend/public/auth.php?action=super-admin-enterprises');
@@ -436,18 +543,26 @@ async function loadEnterprises() {
   moduleAccessEnterprise.innerHTML = '<option value="">Sélectionner une entreprise</option>' + result.data.map(enterprise => `<option value="${Number(enterprise.entreprise_id)}">${escapeHtml(enterprise.name)}</option>`).join('');
   if (result.data.some(enterprise => String(enterprise.entreprise_id) === selectedEnterprise)) moduleAccessEnterprise.value = selectedEnterprise;
   enterpriseList.innerHTML = result.data.length ? result.data.map(enterprise => {
-    const active = Number(enterprise.is_active) === 1;
+    const active = Number(enterprise.subscription_active) === 1;
     const trialActive = Number(enterprise.trial_active) === 1;
     const trialDays = Number(enterprise.trial_days_remaining) || 0;
+    const subscriptionExpired = Number(enterprise.subscription_expired) === 1;
+    const trialExpired = Number(enterprise.trial_expired) === 1;
+    const subscriptionDays = Number(enterprise.subscription_days_remaining) || 0;
+    const expirationDate = formatEnterpriseDate(enterprise.subscription_expires_at);
     const statusMarkup = active
-      ? '<span class="status success">Active</span>'
+      ? Number(enterprise.subscription_is_lifetime) === 1
+        ? '<span class="status success">Toujours active</span>'
+        : `<span class="status success">Active · ${subscriptionDays} jour${subscriptionDays > 1 ? 's' : ''} restant${subscriptionDays > 1 ? 's' : ''} (jusqu’au ${expirationDate})</span>`
+      : subscriptionExpired
+        ? `<span class="status danger">Abonnement expiré · ${expirationDate}</span>`
       : trialActive
         ? `<span class="status warning">Essai gratuit · ${trialDays} jour${trialDays > 1 ? 's' : ''} restant${trialDays > 1 ? 's' : ''}</span>`
-        : Number(enterprise.trial_expired) === 1
+        : trialExpired
           ? '<span class="status danger">Essai expiré</span>'
           : '<span class="status danger">Désactivée</span>';
-    const statusAction = active ? 'Désactiver' : trialActive ? 'Terminer l’essai' : 'Activer';
-    return `<tr><td><strong>${escapeHtml(enterprise.name)}</strong></td><td>${escapeHtml(datasetSectors[enterprise.activity_type] || 'Autres secteurs')}</td><td>${escapeHtml(enterprise.email || '—')}</td><td>${escapeHtml(enterprise.created_at)}</td><td>${statusMarkup}</td><td><button class="status-button ${active || trialActive ? 'deactivate' : 'activate'}" data-enterprise-id="${Number(enterprise.entreprise_id)}" data-next-status="${active || trialActive ? 0 : 1}">${statusAction}</button></td><td><form class="branch-limit-form" data-enterprise-limit-form="${Number(enterprise.entreprise_id)}"><span>${Number(enterprise.succursales_count)} /</span><input name="max_succursales" type="number" min="2" step="1" required aria-label="Nombre maximal de succursales pour ${escapeHtml(enterprise.name)}" value="${Math.max(2, Number(enterprise.max_succursales))}"><button type="submit">Enregistrer</button></form></td><td><button class="text-button" data-modules-enterprise="${Number(enterprise.entreprise_id)}">${enterprise.modules_autorises.length} modules autorisés</button></td><td class="enterprise-delete-column"><button class="status-button deactivate" data-enterprise-delete="${Number(enterprise.entreprise_id)}" data-enterprise-name="${escapeHtml(enterprise.name)}" aria-label="Supprimer l’entreprise ${escapeHtml(enterprise.name)}" title="Supprimer définitivement cette entreprise">Supprimer</button></td></tr>`;
+    const statusAction = active ? 'Désactiver' : subscriptionExpired ? 'Renouveler' : 'Activer';
+    return `<tr><td><strong>${escapeHtml(enterprise.name)}</strong></td><td>${escapeHtml(datasetSectors[enterprise.activity_type] || 'Autres secteurs')}</td><td>${escapeHtml(enterprise.email || '—')}</td><td>${escapeHtml(enterprise.created_at)}</td><td>${statusMarkup}</td><td><button class="status-button ${active ? 'deactivate' : 'activate'}" data-enterprise-id="${Number(enterprise.entreprise_id)}" data-enterprise-name="${escapeHtml(enterprise.name)}" data-next-status="${active ? 0 : 1}">${statusAction}</button></td><td><form class="branch-limit-form" data-enterprise-limit-form="${Number(enterprise.entreprise_id)}"><span>${Number(enterprise.succursales_count)} /</span><input name="max_succursales" type="number" min="2" step="1" required aria-label="Nombre maximal de succursales pour ${escapeHtml(enterprise.name)}" value="${Math.max(2, Number(enterprise.max_succursales))}"><button type="submit">Enregistrer</button></form></td><td><button class="text-button" data-modules-enterprise="${Number(enterprise.entreprise_id)}">${enterprise.modules_autorises.length} modules autorisés</button></td><td class="enterprise-delete-column"><button class="status-button deactivate" data-enterprise-delete="${Number(enterprise.entreprise_id)}" data-enterprise-name="${escapeHtml(enterprise.name)}" aria-label="Supprimer l’entreprise ${escapeHtml(enterprise.name)}" title="Supprimer définitivement cette entreprise">Supprimer</button></td></tr>`;
   }).join('') : '<tr><td colspan="9">Aucune entreprise enregistrée.</td></tr>';
 }
 
@@ -658,16 +773,22 @@ document.addEventListener('click', async event => {
   }
   const button = event.target.closest('[data-enterprise-id][data-next-status]');
   if (!button) return;
+  if (button.dataset.nextStatus === '1') {
+    openEnterpriseActivation(button.dataset.enterpriseId, button.dataset.enterpriseName);
+    return;
+  }
+  button.disabled = true;
   try {
-    await requestJson('../backend/public/auth.php?action=super-admin-enterprise-status', {
+    const result = await requestJson('../backend/public/auth.php?action=super-admin-enterprise-status', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({entreprise_id: button.dataset.enterpriseId, is_active: button.dataset.nextStatus === '1'})
+      body: JSON.stringify({entreprise_id: button.dataset.enterpriseId, is_active: false})
     });
-    notify('Statut de l’entreprise mis à jour.');
+    notify(result.message);
     await loadEnterprises();
   } catch (error) {
     notify(error.message);
+    button.disabled = false;
   }
 });
 

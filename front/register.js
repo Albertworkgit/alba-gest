@@ -3,6 +3,20 @@ const message = document.getElementById('register-message');
 const submitButton = form.querySelector('button[type="submit"], button:not([type])');
 const submitLabel = submitButton.innerHTML;
 
+const trialDurationLabel = document.getElementById('trial-duration-label');
+fetch('../backend/public/auth.php?action=trial-duration', {cache: 'no-store'})
+  .then(async response => {
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'La durée de l’essai n’a pas pu être chargée.');
+    const days = Number(result.data.trial_duration_days);
+    if (!Number.isSafeInteger(days) || days < 1) throw new Error('La durée de l’essai reçue est invalide.');
+    trialDurationLabel.textContent = `Essai gratuit de ${days} jour${days > 1 ? 's' : ''}.`;
+  })
+  .catch(error => {
+    console.error('Impossible de charger la durée de l’essai.', error);
+    trialDurationLabel.textContent = 'La durée de l’essai est définie par le super administrateur.';
+  });
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submitButton.disabled) return;
