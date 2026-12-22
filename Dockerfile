@@ -34,3 +34,5 @@ RUN mkdir -p backend/uploads \
     && chown -R www-data:www-data backend/uploads
 
 EXPOSE 80
+
+CMD ["sh", "-c", "php backend/bin/migrate.php && exec apache2-foreground"]

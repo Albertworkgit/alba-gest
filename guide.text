@@ -36,8 +36,9 @@ vide. Les variables d'environnement DB_HOST, DB_NAME, DB_USER et DB_PASSWORD
 peuvent remplacer ces valeurs. Ne pas conserver les identifiants par defaut
 dans un environnement expose ou de production.
 
-Les migrations de backend/database/ doivent etre appliquees dans l'ordre sur
-une base initialisee. La migration 025 cree les tables de comptabilite et la
+Les migrations de backend/database/ s'appliquent dans l'ordre sur une base
+initialisee; le Docker Coolify les applique automatiquement au demarrage.
+La migration 025 cree les tables de comptabilite et la
 migration 029 ajoute caisses.montant, qui stocke le solde courant de chaque
 caisse. La migration 033 ajoute les index necessaires aux filtres et au tri des
 listes paginees. La migration 034 ajoute les monnaies de reference et taux de
@@ -51,6 +52,11 @@ des champs telephone pour les numeros normalises. Appliquer ces migrations avant
 d'utiliser la gestion des dettes. La migration 054 rend facultative l'ancienne
 colonne abbreviation des unites de mesure, apres migration de ses valeurs vers
 symbole; l'appliquer aux bases qui conservent cette ancienne colonne.
+Dans le deploiement Docker Coolify, les migrations en attente sont appliquees
+au demarrage du conteneur avant Apache. Les bases existantes a la version 053
+sont reconnues automatiquement; pour une autre version sans historique, definir
+DB_MIGRATION_BASELINE dans Coolify apres avoir verifie la derniere migration
+deja appliquee.
 
 Les rapports PDF utilisent FPDF. Apres avoir installe Composer, executer
 `composer install` a la racine du projet pour installer cette dependance. Les
