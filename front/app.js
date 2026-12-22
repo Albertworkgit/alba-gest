@@ -3289,11 +3289,21 @@ async function loadSession() {
     const user = result.data;
     if (user.type === 'super_admin') { window.location.replace('superadmin.html'); return; }
     sessionUser = user;
-    const trialBanner = document.getElementById('trial-banner');
-    if (trialBanner) {
-      const trialDays = Math.max(1, Number(user.trial_days_remaining) || 1);
-      trialBanner.textContent = `Essai gratuit : il vous reste ${trialDays} jour${trialDays > 1 ? 's' : ''} d’utilisation. L’accès sera suspendu à la fin de l’essai si le super administrateur n’active pas l’entreprise.`;
-      trialBanner.hidden = !user.trial_active;
+    const accessPeriodBanner = document.getElementById('access-period-banner');
+    if (accessPeriodBanner) {
+      let accessPeriodMessage = '';
+      if (user.trial_active) {
+        const trialDays = Math.max(1, Number(user.trial_days_remaining) || 1);
+        accessPeriodMessage = `Essai gratuit : il vous reste ${trialDays} jour${trialDays > 1 ? 's' : ''} d’utilisation. L’accès sera suspendu à la fin de l’essai si le super administrateur n’active pas l’entreprise.`;
+      } else if (user.subscription_active && user.subscription_is_lifetime) {
+        accessPeriodMessage = 'Votre accès au système est activé sans limite de durée.';
+      } else if (user.subscription_active && user.subscription_expires_at) {
+        const accessDays = Math.max(1, Number(user.subscription_days_remaining) || 1);
+        const expiration = String(user.subscription_expires_at).slice(0, 10).split('-').reverse().join('/');
+        accessPeriodMessage = `Votre accès au système est actif jusqu’au ${expiration}. Il vous reste ${accessDays} jour${accessDays > 1 ? 's' : ''}.`;
+      }
+      accessPeriodBanner.textContent = accessPeriodMessage;
+      accessPeriodBanner.hidden = accessPeriodMessage === '';
     }
     applyEnterpriseTheme(user.interface_theme || user.enterprise_theme_color);
     const localLanguage = localStorage.getItem('westock-language');

@@ -251,6 +251,25 @@ final class AuthService
         return $enterprises;
     }
 
+    public function trialDurationDays(): int
+    {
+        $settings = $this->db->query('SELECT trial_duration_days FROM super_admin_platform_settings WHERE setting_id = 1 LIMIT 1')->fetch_assoc();
+        if (!$settings) throw new RuntimeException('La durée d’essai gratuit n’est pas configurée.');
+        $days = (int) $settings['trial_duration_days'];
+        if ($days < 1 || $days > 3650) throw new RuntimeException('La durée d’essai configurée est invalide.');
+        return $days;
+    }
+
+    public function setTrialDurationDays(int $days): void
+    {
+        if ($days < 1 || $days > 3650) {
+            throw new RuntimeException('La durée d’essai doit être comprise entre 1 et 3650 jours.');
+        }
+        $statement = $this->db->prepare('INSERT INTO super_admin_platform_settings (setting_id, trial_duration_days) VALUES (1, ?) ON DUPLICATE KEY UPDATE trial_duration_days = VALUES(trial_duration_days)');
+        $statement->bind_param('i', $days);
+        $statement->execute();
+    }
+
     public function setEnterpriseModules(int $enterpriseId, array $modules): void
     {
         $availableModules = \AlbaStock\Core\Authorization::modules();
@@ -464,14 +483,46 @@ final class AuthService
     }
 
     // Active ou désactive une entreprise et ses utilisateurs associés.
-    public function setEnterpriseStatus(int $enterpriseId, bool $active): void
+    public function setEnterpriseStatus(int $enterpriseId, bool $active, ?array $duration = null): void
     {
+        if ($enterpriseId < 1) throw new RuntimeException('Identifiant d’entreprise invalide.');
+
+        $expiration = 'NULL';
+        if ($active) {
+            $durationType = (string) ($duration['type'] ?? '');
+            if ($durationType === 'lifetime') {
+                $expiration = 'NULL';
+            } elseif ($durationType === 'fixed') {
+                $durationValue = filter_var($duration['value'] ?? null, FILTER_VALIDATE_INT);
+                $durationUnit = (string) ($duration['unit'] ?? '');
+                $maximum = $durationUnit === 'years' ? 100 : 1200;
+                if ($durationValue === false || $durationValue < 1 || $durationValue > $maximum
+                    || !in_array($durationUnit, ['months', 'years'], true)) {
+                    throw new RuntimeException('Saisissez une durée entière valide en mois ou en années (maximum 100 ans).');
+                }
+                $intervalUnit = $durationUnit === 'years' ? 'YEAR' : 'MONTH';
+                $expiration = 'DATE_ADD(NOW(), INTERVAL ' . $durationValue . ' ' . $intervalUnit . ')';
+            } else {
+                throw new RuntimeException('Choisissez une durée d’activation en mois, en années ou sans limite.');
+            }
+        }
+
         $this->db->begin_transaction();
         try {
-            $status = $active ? 1 : 0;
-            $enterprise = $this->db->prepare('UPDATE entreprises SET is_active = ?, trial_revoked_at = ' . ($active ? 'NULL' : 'NOW()') . ' WHERE entreprise_id = ?');
-            $enterprise->bind_param('ii', $status, $enterpriseId);
+            $exists = $this->db->prepare('SELECT entreprise_id FROM entreprises WHERE entreprise_id = ? LIMIT 1 FOR UPDATE');
+            $exists->bind_param('i', $enterpriseId);
+            $exists->execute();
+            if (!$exists->get_result()->fetch_assoc()) throw new RuntimeException('Entreprise introuvable.');
+
+            if ($active) {
+                $enterprise = $this->db->prepare('UPDATE entreprises SET is_active = 1, trial_revoked_at = NULL, subscription_activated_at = NOW(), subscription_expires_at = ' . $expiration . ' WHERE entreprise_id = ?');
+                $enterprise->bind_param('i', $enterpriseId);
+            } else {
+                $enterprise = $this->db->prepare('UPDATE entreprises SET is_active = 0, trial_revoked_at = NOW() WHERE entreprise_id = ?');
+                $enterprise->bind_param('i', $enterpriseId);
+            }
             $enterprise->execute();
+            $status = $active ? 1 : 0;
             $users = $this->db->prepare('UPDATE users SET is_active = ? WHERE entreprise_id = ?');
             $users->bind_param('ii', $status, $enterpriseId);
             $users->execute();
@@ -782,7 +833,7 @@ final class AuthService
     }
 
     // Crée une entreprise et son administrateur dans une seule transaction.
-    public function registerEnterprise(array $data): int
+    public function registerEnterprise(array $data): array
     {
         $name = trim((string) ($data['enterprise_name'] ?? ''));
         $email = trim((string) ($data['email'] ?? ''));
@@ -809,12 +860,13 @@ final class AuthService
             throw new RuntimeException('Adresse email invalide.');
         }
 
+        $trialDurationDays = $this->trialDurationDays();
         $this->db->begin_transaction();
         try {
             // L’entreprise reste inactive, mais son essai gratuit commence dès sa création.
             $themeColor = $activityType === 'pharmaceutical' ? 'green' : 'teal';
-            $enterprise = $this->db->prepare('INSERT INTO entreprises (name, activity_type, theme_color, email, phone, address, is_active, trial_started_at) VALUES (?, ?, ?, ?, ?, ?, 0, NOW())');
-            $enterprise->bind_param('ssssss', $name, $activityType, $themeColor, $email, $phone, $address);
+            $enterprise = $this->db->prepare('INSERT INTO entreprises (name, activity_type, theme_color, email, phone, address, is_active, trial_started_at, trial_duration_days) VALUES (?, ?, ?, ?, ?, ?, 0, NOW(), ?)');
+            $enterprise->bind_param('ssssssi', $name, $activityType, $themeColor, $email, $phone, $address, $trialDurationDays);
             $enterprise->execute();
             $enterpriseId = (int) $this->db->insert_id;
 
@@ -845,7 +897,7 @@ final class AuthService
             $user->bind_param('iiisssss', $enterpriseId, $branchId, $roleId, $username, $email, $hash, $fullName, $language);
             $user->execute();
             $this->db->commit();
-            return $enterpriseId;
+            return ['entreprise_id' => $enterpriseId, 'trial_duration_days' => $trialDurationDays];
         } catch (\Throwable $exception) {
             $this->db->rollback();
             throw $exception;

@@ -33,7 +33,7 @@ function RegisterPage() {
         <div className="auth-feature-list">
           <div>
             <span>01</span>
-            <p><strong>Essai gratuit de 7 jours</strong><small>Accédez à tous les modules dès la création de votre entreprise.</small></p>
+            <p><strong>Essai gratuit</strong><small><span id="trial-duration-label">La durée est configurée par le super administrateur.</span> Accédez à tous les modules dès la création de votre entreprise.</small></p>
           </div>
           <div>
             <span>02</span>
@@ -45,7 +45,7 @@ function RegisterPage() {
       <section className="register-card">
         <div className="register-brand"><span>A</span>ALBA-GEST</div>
         <h1>Créer votre entreprise</h1>
-        <p>Renseignez vos informations pour démarrer votre essai gratuit de 7 jours.</p>
+        <p>Renseignez vos informations pour démarrer votre période d’essai gratuite.</p>
         <div className="register-message" id="register-message" role="status" aria-live="polite" />
         <form id="register-form">
           <div className="register-grid">

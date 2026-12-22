@@ -52,9 +52,11 @@ final class EmailNotificationService
         $contactEmail = trim((string) ($registration['email'] ?? ''));
         $phone = trim((string) ($registration['phone'] ?? ''));
         $address = trim((string) ($registration['address'] ?? ''));
+        $trialDurationDays = (int) ($registration['trial_duration_days'] ?? 0);
+        if ($trialDurationDays < 1) throw new RuntimeException('La durée de l’essai gratuit est invalide.');
         $mailer->Subject = 'Nouvelle demande de création d’entreprise';
         $mailer->Body = implode("\n", [
-            'Une nouvelle entreprise commence un essai gratuit de 7 jours à compter de son inscription.',
+            'Une nouvelle entreprise commence un essai gratuit de ' . $trialDurationDays . ' jour(s) à compter de son inscription.',
             '',
             'Entreprise : ' . $enterpriseName,
             'Responsable : ' . $contactName,

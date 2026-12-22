@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261222-seven-day-trial">
+  <link rel="stylesheet" href="styles.css?v=20261222-subscription-duration">
   <link rel="stylesheet" href="stock-navigation.css?v=20261104-operation-status-colors">
   <link rel="stylesheet" href="stock-risk.css?v=20261104-stock-risk-button-icons">
   <link rel="stylesheet" href="reports.css?v=20261016-responsive-toolbar">
@@ -45,10 +45,10 @@
     .dark-theme .app-shell .cash-action-in:hover,.dark-theme .entity-dialog .cash-submit-in:hover{border-color:#4c858a;background:#2b5559;color:#d0f2f2}
   </style>
   <style>
-    .trial-banner{margin:14px 46px 0;padding:12px 16px;border:1px solid #efd28a;border-radius:8px;background:#fff7df;color:#79540c;font-size:13px;font-weight:600;line-height:1.5}
-    .trial-banner[hidden]{display:none}
-    .dark-theme .trial-banner{border-color:#6c5a2e;background:#3c3420;color:#f3d68c}
-    @media(max-width:720px){.trial-banner{margin:10px 18px 0;font-size:12px}}
+    .access-period-banner{margin:14px 46px 0;padding:12px 16px;border:1px solid #efd28a;border-radius:8px;background:#fff7df;color:#79540c;font-size:13px;font-weight:600;line-height:1.5}
+    .access-period-banner[hidden]{display:none}
+    .dark-theme .access-period-banner{border-color:#6c5a2e;background:#3c3420;color:#f3d68c}
+    @media(max-width:720px){.access-period-banner{margin:10px 18px 0;font-size:12px}}
   </style>
 </head>
 <body>
@@ -94,7 +94,7 @@
         <div class="top-actions"><div class="theme-control"><button class="theme-button" id="theme-button" aria-expanded="false" aria-controls="theme-panel">◐ <span>Thème</span></button><div class="theme-panel" id="theme-panel"><p>Apparence</p><button class="theme-option" data-theme-choice="light"><span>☀</span>Mode clair</button><button class="theme-option" data-theme-choice="dark"><span>☾</span>Mode sombre</button><button class="theme-option" data-theme-choice="auto"><span>◌</span>Automatique</button></div></div><div class="top-avatar" data-session-avatar>--</div></div>
       </header>
 
-      <div class="trial-banner" id="trial-banner" role="status" hidden></div>
+      <div class="access-period-banner" id="access-period-banner" role="status" hidden></div>
       <nav class="mobile-primary-nav" id="mobile-primary-nav" aria-label="Navigation principale mobile" hidden></nav>
       <nav class="module-section-nav" id="module-section-nav" aria-label="Sections du module" hidden></nav>
       <div class="page-content">
@@ -109,6 +109,6 @@
   <script src="password-feedback.js"></script>
   <script src="interface-language.js?v=20261104-per-user-interface-theme"></script>
   <script type="module" src="build/qrCode.js?v=20261112-invoice-qr-fix"></script>
-  <script src="app.js?v=20261222-seven-day-trial"></script>
+  <script src="app.js?v=20261222-subscription-duration"></script>
 </body>
 </html>

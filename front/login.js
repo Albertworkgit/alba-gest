@@ -4,7 +4,7 @@ const submitButton = form.querySelector('button[type="submit"]');
 const submitLabel = submitButton.innerHTML;
 
 if (new URLSearchParams(window.location.search).get('reason') === 'enterprise-access') {
-  errorBox.textContent = 'L’accès de votre entreprise est suspendu : la période d’essai est terminée ou le compte a été désactivé. Contactez le super administrateur.';
+  errorBox.textContent = 'L’accès de votre entreprise est suspendu : la période d’essai ou d’activation est terminée, ou le compte a été désactivé. Contactez le super administrateur.';
   errorBox.classList.add('visible');
 }
 

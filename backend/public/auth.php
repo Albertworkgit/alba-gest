@@ -52,6 +52,10 @@ try {
         JsonResponse::send(['success' => true, 'data' => $service->loginUser($login, $password)]);
     }
 
+    if ($action === 'trial-duration' && $method === 'GET') {
+        JsonResponse::send(['success' => true, 'data' => ['trial_duration_days' => $service->trialDurationDays()]]);
+    }
+
     if ($action === 'super-admin-login' && $method === 'POST') {
         $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
         $email = trim((string) ($body['email'] ?? ''));
@@ -147,8 +151,32 @@ try {
             JsonResponse::error('Accès réservé au super administrateur.', 403);
         }
         $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
-        $service->setEnterpriseStatus((int) ($body['entreprise_id'] ?? 0), (bool) ($body['is_active'] ?? false));
+        if (!is_bool($body['is_active'] ?? null)) {
+            JsonResponse::error('Le statut de l’entreprise est invalide.', 422);
+        }
+        $duration = $body['is_active'] ? ($body['duration'] ?? null) : null;
+        if ($duration !== null && !is_array($duration)) {
+            JsonResponse::error('La durée d’activation est invalide.', 422);
+        }
+        $service->setEnterpriseStatus((int) ($body['entreprise_id'] ?? 0), $body['is_active'], $duration);
         JsonResponse::send(['success' => true, 'message' => 'Statut de l’entreprise mis à jour.']);
+    }
+
+    if ($action === 'super-admin-trial-settings' && in_array($method, ['GET', 'PUT'], true)) {
+        $session = Session::current();
+        if (!$session || $session['type'] !== 'super_admin') {
+            JsonResponse::error('Accès réservé au super administrateur.', 403);
+        }
+        if ($method === 'GET') {
+            JsonResponse::send(['success' => true, 'data' => ['trial_duration_days' => $service->trialDurationDays()]]);
+        }
+        $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
+        $days = filter_var($body['trial_duration_days'] ?? null, FILTER_VALIDATE_INT);
+        if ($days === false) {
+            JsonResponse::error('La durée d’essai doit être un nombre entier de jours.', 422);
+        }
+        $service->setTrialDurationDays($days);
+        JsonResponse::send(['success' => true, 'message' => 'Durée d’essai mise à jour.', 'data' => ['trial_duration_days' => $days]]);
     }
 
     if ($action === 'super-admin-enterprise-delete' && $method === 'DELETE') {
@@ -495,7 +523,9 @@ try {
 
     if ($action === 'register' && $method === 'POST') {
         $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
-        $enterpriseId = $service->registerEnterprise($body);
+        $registration = $service->registerEnterprise($body);
+        $enterpriseId = $registration['entreprise_id'];
+        $trialDurationDays = $registration['trial_duration_days'];
         $notificationSent = false;
         $notificationError = null;
         try {
@@ -503,7 +533,9 @@ try {
                 throw new RuntimeException('La bibliothèque d’envoi email est absente. Exécutez composer install.');
             }
             require_once __DIR__ . '/../../vendor/autoload.php';
-            (new EmailNotificationService())->sendEnterpriseRegistration($body, $service->enterpriseRegistrationNotificationEmails());
+            $notificationData = $body;
+            $notificationData['trial_duration_days'] = $trialDurationDays;
+            (new EmailNotificationService())->sendEnterpriseRegistration($notificationData, $service->enterpriseRegistrationNotificationEmails());
             $notificationSent = true;
         } catch (Throwable $exception) {
             $notificationError = $exception->getMessage();
@@ -512,9 +544,9 @@ try {
         JsonResponse::send([
             'success' => true,
             'message' => $notificationSent
-                ? 'Votre entreprise bénéficie d’un essai gratuit de 7 jours. Le super administrateur a été averti par email et devra activer le compte avant la fin de l’essai.'
-                    : 'Votre entreprise bénéficie d’un essai gratuit de 7 jours, mais la notification email n’a pas pu être envoyée. L’administrateur doit vérifier la configuration email.',
-            'data' => ['entreprise_id' => $enterpriseId, 'notification_sent' => $notificationSent],
+                ? 'Votre entreprise bénéficie d’un essai gratuit de ' . $trialDurationDays . ' jour(s). Le super administrateur a été averti par email et devra activer le compte avant la fin de l’essai.'
+                : 'Votre entreprise bénéficie d’un essai gratuit de ' . $trialDurationDays . ' jour(s), mais la notification email n’a pas pu être envoyée. L’administrateur doit vérifier la configuration email.',
+            'data' => ['entreprise_id' => $enterpriseId, 'trial_duration_days' => $trialDurationDays, 'notification_sent' => $notificationSent],
             'warning' => $notificationError,
         ], 201);
     }

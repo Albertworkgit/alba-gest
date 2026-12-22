@@ -4,11 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Super administration | ALBA-GEST</title>
-  <link rel="stylesheet" href="styles.css?v=20261222-seven-day-trial">
+  <link rel="stylesheet" href="styles.css?v=20261222-subscription-duration">
   <link rel="stylesheet" href="crud-actions.css?v=20261011-ui-polish-2">
   <style>
     .module-access-form{display:grid;gap:16px;margin-top:20px}.module-access-company{max-width:420px;display:grid;gap:7px;color:#51615b;font-size:12px;font-weight:700}.module-access-company select{padding:10px;border:1px solid #e6ebe7;border-radius:6px;font:inherit}.module-access-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px;border:0;padding:0;margin:0}.module-access-list label{display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid #e6ebe7;border-radius:6px;color:#33433d;font-size:13px}.module-access-list input{accent-color:#147c70;width:16px;height:16px}.module-access-submit{justify-self:start;background:#147c70;color:#fff;border:0;padding:10px 14px;border-radius:6px;font-weight:700;cursor:pointer}.module-access-submit:disabled{opacity:.6;cursor:wait}    .admin-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;color:#73807b;font-size:12px}.admin-pagination>div{display:flex;align-items:center;gap:8px}.admin-pagination label{display:flex;align-items:center;gap:6px}.admin-pagination select,.admin-pagination button{padding:7px 9px;border:1px solid #e6ebe7;border-radius:6px;background:#fff;color:#1d2926;font:inherit}.admin-pagination button{cursor:pointer}.admin-pagination button:disabled{opacity:.45;cursor:not-allowed}.branch-limit-form{display:flex;align-items:center;gap:6px}.branch-limit-form input{width:68px;min-width:0;padding:7px;border:1px solid #e6ebe7;border-radius:6px;font:inherit}.branch-limit-form button,.super-admin-row-actions button{border:0;border-radius:6px;padding:7px 9px;background:#e6f2ee;color:#147c70;font-weight:700;cursor:pointer;white-space:nowrap}.super-admin-row-actions{display:flex;gap:6px}.super-admin-row-actions .delete-super-admin{background:#fde8e4;color:#bb5149}.admin-edit-backdrop{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:20px;background:#132a25a6}.admin-edit-backdrop[hidden]{display:none}.admin-edit-dialog{width:min(460px,100%);padding:24px;border-radius:12px;background:#fff;box-shadow:0 22px 65px #132a2540}.admin-edit-dialog h2{margin:0 0 8px;font:600 21px 'Space Grotesk'}.admin-edit-dialog p{margin:0 0 18px;color:#73807b;font-size:13px}.admin-edit-dialog .currency-form{align-items:stretch;flex-direction:column}.admin-edit-dialog .currency-form label{width:100%}.admin-edit-dialog .currency-form input{width:100%;box-sizing:border-box}.admin-edit-actions{display:flex;gap:8px}.admin-edit-actions button{width:auto}
     @media(max-width:700px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{padding:10px;flex-direction:row;overflow:auto}.admin-sidebar-label{display:none}.admin-nav-item{white-space:nowrap;width:auto}}
+  </style>
+  <style>
+    .enterprise-duration-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+    .enterprise-duration-fields[hidden]{display:none}
+    .enterprise-duration-fields select{width:100%;padding:10px;border:1px solid #e6ebe7;border-radius:6px;font:inherit}
+    .enterprise-lifetime-option{display:flex!important;flex-direction:row!important;align-items:center;gap:8px}
+    .enterprise-lifetime-option input{width:auto!important;min-width:0;accent-color:#147c70}
+    .dark-theme .enterprise-duration-fields select{background:#202e2b;color:#e5eeea;border-color:#354742}
+    @media(max-width:480px){.enterprise-duration-fields{grid-template-columns:1fr}}
   </style>
   <style>
     body{margin:0;background:#f5f7f3;color:#1d2926}.admin-top{height:66px;background:#183b35;color:#fff;padding:0 4%;display:flex;justify-content:space-between;align-items:center}.admin-top strong{font:700 20px 'Space Grotesk'}.logout,.currency-submit{background:#f07f5f;color:#fff;border:0;padding:10px 14px;border-radius:6px;font-weight:700;cursor:pointer}.admin-shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:calc(100vh - 66px)}.admin-sidebar{background:#183b35;color:#d8e8e3;padding:28px 16px;display:flex;flex-direction:column;gap:8px}.admin-sidebar-label{margin:0 12px 10px;color:#89aaa1;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}.admin-nav-item{width:100%;padding:12px;border:0;border-radius:7px;background:transparent;color:#aac3bd;text-align:left;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.admin-nav-item:hover,.admin-nav-item.active{background:#2a5e54;color:#fff}.admin-nav-item span{display:inline-block;width:28px;font-size:17px}.admin-content{width:100%;max-width:1250px;margin:0 auto;padding:38px 4%}.admin-heading{margin-bottom:24px}.admin-heading h1{font:600 32px 'Space Grotesk';margin:0}.admin-heading p,.admin-panel>p{color:#73807b}.admin-view[hidden]{display:none}.admin-panel{background:#fff;border:1px solid #e6ebe7;border-radius:10px;padding:22px;margin-top:18px;overflow:auto}.admin-panel h2{margin:0;font:600 20px 'Space Grotesk'}.currency-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:18px 0}.currency-form label{display:flex;flex-direction:column;gap:6px;color:#51615b;font-size:12px;font-weight:700}.currency-form input{min-width:180px;padding:10px;border:1px solid #e6ebe7;border-radius:6px;font:inherit}.admin-table{width:100%;border-collapse:collapse;min-width:520px}.admin-table th,.admin-table td{padding:13px;text-align:left;border-bottom:1px solid #edf1ee;font-size:12px}.admin-table th{font-size:10px;color:#73807b;text-transform:uppercase}.status-button{border:0;border-radius:6px;padding:8px 10px;font-weight:700;font-size:11px;cursor:pointer}.activate{background:#dcefe8;color:#147c70}.deactivate{background:#fde8e4;color:#bb5149}.admin-message{position:fixed;right:20px;bottom:20px;background:#183b35;color:#fff;padding:12px 15px;border-radius:6px;display:none;z-index:5}.admin-message.visible{display:block}@media(max-width:700px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{padding:12px;display:flex;flex-direction:row;overflow:auto}.admin-sidebar-label{display:none}.admin-nav-item{white-space:nowrap;width:auto}.admin-content{padding:25px 16px}.admin-heading h1{font-size:27px}}
@@ -26,6 +35,7 @@
       <button class="admin-nav-item" type="button" data-admin-view="notifications"><span>✉</span>Notifications email</button>
       <button class="admin-nav-item" type="button" data-admin-view="super-admins"><span>♙</span>Super administrateurs</button>
       <button class="admin-nav-item" type="button" data-admin-view="modules"><span>◈</span>Droits des modules</button>
+      <button class="admin-nav-item" type="button" data-admin-view="settings"><span>⚙</span>Paramètres</button>
       <button class="admin-nav-item" type="button" data-admin-view="currencies"><span>¤</span>Monnaies</button>
       <button class="admin-nav-item" type="button" data-admin-view="datasets"><span>▤</span>Jeux de données</button>
       <button class="admin-nav-item" type="button" data-admin-view="profile"><span>♙</span>Mon profil</button>
@@ -42,6 +52,16 @@
           <form id="registration-notification-form" class="currency-form">
             <label>Adresses email destinataires<textarea name="emails" id="registration-notification-emails" rows="5" maxlength="5000" autocomplete="off" required style="min-width:280px;max-width:100%;padding:10px;border:1px solid #e6ebe7;border-radius:6px;font:inherit"></textarea></label>
             <button class="currency-submit" type="submit">Enregistrer les destinataires</button>
+          </form>
+        </div>
+      </section>
+      <section class="admin-view" id="admin-view-settings" hidden>
+        <div class="admin-panel">
+          <h2>Durée de l’essai gratuit</h2>
+          <p>Cette durée, en jours, sera appliquée aux nouvelles entreprises lors de leur inscription. Les essais déjà commencés conservent leur durée initiale. Maximum : 3650 jours.</p>
+          <form id="trial-duration-form" class="currency-form">
+            <label>Durée de l’essai (jours)<input name="trial_duration_days" type="number" min="1" max="3650" step="1" required></label>
+            <button class="currency-submit" type="submit">Enregistrer la durée</button>
           </form>
         </div>
       </section>
@@ -149,9 +169,23 @@
       </form>
     </section>
   </div>
+  <div class="admin-edit-backdrop" id="enterprise-activation-modal" hidden>
+    <section class="admin-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="enterprise-activation-title">
+      <h2 id="enterprise-activation-title">Activer l’entreprise</h2>
+      <p id="enterprise-activation-description">La durée commence dès la validation. À son échéance, l’accès sera suspendu jusqu’au renouvellement. Maximum : 100 ans.</p>
+      <form id="enterprise-activation-form" class="currency-form">
+        <div class="enterprise-duration-fields" id="enterprise-duration-fields">
+          <label>Durée<input name="duration_value" type="number" min="1" max="1200" value="1" required></label>
+          <label>Unité<select name="duration_unit"><option value="months">Mois</option><option value="years">Années</option></select></label>
+        </div>
+        <label class="enterprise-lifetime-option"><input name="lifetime" type="checkbox"> Toujours actif, sans limite de durée</label>
+        <div class="admin-edit-actions"><button class="currency-submit" type="submit">Confirmer l’activation</button><button class="status-button" id="enterprise-activation-cancel" type="button">Annuler</button></div>
+      </form>
+    </section>
+  </div>
   <div class="admin-message" id="admin-message" role="status"></div>
   <script src="password-toggle.js?v=20261011-ui-polish-2"></script>
   <script src="interface-language.js?v=20261024-interface-navigation"></script>
-  <script src="superadmin.js?v=20261222-seven-day-trial"></script>
+  <script src="superadmin.js?v=20261222-subscription-duration"></script>
 </body>
 </html>
