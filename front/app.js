@@ -13,6 +13,18 @@ const views = {
   procurement: {label:"Approvisionnements", kicker:"ACHATS", title:"Vos <em>approvisionnements.</em>", description:"Enregistrez les entrées et sorties de stock fournisseur.", action:"+ Nouvel approvisionnement", html:`<div class="dashboard-grid procurement-summary"><article class="stat-card"><span class="stat-label">Quantités entrées (validées)</span><div class="stat-value" id="purchase-total-in">0</div></article><article class="stat-card"><span class="stat-label">Quantités sorties (validées)</span><div class="stat-value" id="purchase-total-out">0</div></article><article class="stat-card"><span class="stat-label">Solde net</span><div class="stat-value" id="purchase-balance">0</div></article></div><section class="panel"><div class="panel-header"><div><h2>Approvisionnements enregistr&eacute;s</h2><p class="panel-subtitle">Les propositions transmises depuis les risques apparaissent ici en attente. Vérifiez la quantité reçue, le coût d’entrée et la date d’expiration avant leur entrée en stock.</p></div><button type="button" class="movement-report-button" data-stock-movement-report>Fiche de stock</button></div><div style="overflow:auto"><table class="data-table"><thead><tr><th>Référence</th><th>Produit / fournisseur</th><th>Date</th><th>Quantité attendue</th><th>Quantité sortie</th><th>Quantité entrée</th><th>Solde du lot</th><th>Total</th><th>Statut</th><th>Bon</th></tr></thead><tbody id="purchase-rows"><tr><td colspan="10">Chargement…</td></tr></tbody></table></div></section>`},
   "client-order": {label:"Portail client", kicker:"ESPACE CLIENT", title:"Portail client", description:"Les commandes clients ne sont pas définies dans le schéma actuel.", action:"", html:`<p class="empty-note">Aucune donnée n’est disponible pour ce module.</p>`}
 };
+views.dashboard.html = `
+  <div class="dashboard-grid dashboard-stat-grid">
+    <article class="stat-card dashboard-stat-card" data-dash-stock-metric><div class="dashboard-stat-top"><span class="stat-label">Produits actifs</span><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12v9"/></svg></span></div><div class="stat-value" id="dash-products">—</div><span class="dashboard-stat-caption">Références dans le catalogue</span></article>
+    <article class="stat-card dashboard-stat-card" data-dash-stock-metric><div class="dashboard-stat-top"><span class="stat-label">Stock disponible</span><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V9l8-5 8 5v10h-6v-6h-4v6H4Z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></span></div><div class="stat-value" id="dash-quantity">—</div><span class="dashboard-stat-caption">Quantités par unité</span></article>
+    <article class="stat-card dashboard-stat-card" data-dash-stock-metric><div class="dashboard-stat-top"><span class="stat-label">Alertes de stock</span><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span></div><div class="stat-value" id="dash-alerts">—</div><span class="dashboard-stat-caption">Articles sous le seuil minimum</span></article>
+    <article class="stat-card dashboard-stat-card" data-dash-sales-metric><div class="dashboard-stat-top"><span class="stat-label">Ventes enregistrées</span><span class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg></span></div><div class="stat-value" id="dash-sales">—</div><span class="dashboard-stat-caption">Factures dans l’entreprise</span></article>
+  </div>
+  <div class="dashboard-insights">
+    <section class="panel dashboard-chart-panel"><div class="panel-header"><div><h2>Produits les plus vendus</h2><p class="panel-subtitle">Quantités vendues sur les 30 derniers jours.</p></div><span class="dashboard-panel-icon" aria-hidden="true">↗</span></div><div id="sales-top-products-chart"><p class="empty-note">Chargement du classement…</p></div></section>
+    <section class="panel dashboard-recent-panel"><div class="panel-header"><div><h2>Ventes récentes</h2><p class="panel-subtitle">Dernières factures enregistrées.</p></div><span class="dashboard-panel-icon" aria-hidden="true">▤</span></div><div class="dashboard-recent-table-wrap"><table class="data-table"><thead><tr><th>Facture</th><th>Client</th><th>Date</th><th>Total</th><th>Statut</th></tr></thead><tbody id="dash-recent-sales"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div></section>
+  </div>
+  <section class="panel table-panel dashboard-low-stock-panel"><div class="panel-header"><div><h2>Stock sous le seuil minimum</h2><p class="panel-subtitle">Produits à réapprovisionner.</p></div><span class="dashboard-panel-icon dashboard-alert-icon" aria-hidden="true">!</span></div><div style="overflow:auto"><table class="data-table"><thead><tr><th>Produit</th><th>Succursale</th><th>Quantité</th><th>Seuil</th></tr></thead><tbody id="dash-low-stock"><tr><td colspan="4">Chargement…</td></tr></tbody></table></div></section>`;
 views['stock-risk'] = {
   label:"Risques de stock",
   kicker:"GESTION PRÉVISIONNELLE",
@@ -66,6 +78,10 @@ const kicker = document.getElementById('page-kicker');
 const action = document.getElementById('primary-action');
 const breadcrumb = document.getElementById('breadcrumb-label');
 const toast = document.getElementById('toast');
+const accessPeriodBanner = document.getElementById('access-period-banner');
+const accessPeriodBannerSessionKey = 'westock-access-period-banner-started-at';
+const accessPeriodBannerDuration = 5 * 60 * 1000;
+let accessPeriodBannerTimer;
 const routes = {
   '/': 'dashboard',
   '/dashboard': 'dashboard',
@@ -120,6 +136,31 @@ let currentViewName = 'dashboard';
 let sessionUser = null;
 let stockRiskOrders = [];
 let qrCodeModulePromise = null;
+const supportedPrintPapers = new Set(['a4', '58mm', '80mm']);
+const availablePrintFormats = [
+  {value:'a4', label:'A4 — imprimante classique'},
+  {value:'57mm', label:'Rouleau thermique 57 mm', width:57, height:null},
+  {value:'58mm', label:'Rouleau thermique 58 mm', width:58, height:null},
+  {value:'80mm', label:'Rouleau thermique 80 mm', width:80, height:null},
+  {value:'110mm', label:'Rouleau thermique 110 mm', width:110, height:null},
+  {value:'label-40x30', label:'Étiquette 40 × 30 mm', width:40, height:30},
+  {value:'label-50x30', label:'Étiquette 50 × 30 mm', width:50, height:30},
+  {value:'label-100x150', label:'Étiquette 100 × 150 mm', width:100, height:150},
+  {value:'custom', label:'Format personnalisé (largeur × hauteur)'}
+];
+const supportedPrintFormats = new Set(availablePrintFormats.map(format => format.value));
+
+function preferredPrintPaper() {
+  const paper = String(sessionUser?.preferred_print_paper || 'a4');
+  return supportedPrintPapers.has(paper) ? paper : 'a4';
+}
+function printPaperOptionsMarkup() {
+  const preferred = preferredPrintPaper();
+  const options = availablePrintFormats
+    .map(({value, label}) => `<option value="${value}">${label}${preferred === value ? ' (format préféré)' : ''}</option>`)
+    .join('');
+  return `<option value="" selected disabled>Choisissez un format de papier…</option>${options}`;
+}
 
 function applyTheme(choice) {
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -132,12 +173,48 @@ function loadTheme() {
   applyTheme(savedTheme);
 }
 function applyEnterpriseTheme(theme) {
-  const defaultTheme = sessionUser?.enterprise_activity_type === 'pharmaceutical' ? 'green' : 'teal';
+  const defaultTheme = sessionUser?.enterprise_activity_type === 'pharmaceutical' ? 'green' : 'blue';
   const selectedTheme = enterpriseThemes.some(option => option.value === theme) ? theme : defaultTheme;
   document.documentElement.dataset.enterpriseTheme = selectedTheme;
 }
 
 function showToast(message = 'Action enregistrée') { toast.textContent = message; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 2200); }
+function updateAccessPeriodBanner(user, message) {
+  if (!accessPeriodBanner) return;
+  accessPeriodBanner.textContent = message;
+  window.clearTimeout(accessPeriodBannerTimer);
+
+  if (!message) {
+    accessPeriodBanner.hidden = true;
+    return;
+  }
+
+  const longTermSubscription = !user.trial_active && user.subscription_active
+    && (user.subscription_is_lifetime || Number(user.subscription_days_remaining) > 60);
+  if (!longTermSubscription) {
+    accessPeriodBanner.hidden = false;
+    return;
+  }
+
+  const storedStartValue = sessionStorage.getItem(accessPeriodBannerSessionKey);
+  const storedStart = storedStartValue === null ? 0 : Number(storedStartValue);
+  const hasStoredStart = Number.isFinite(storedStart) && storedStart > 0;
+  const startedAt = hasStoredStart ? storedStart : Date.now();
+  if (!hasStoredStart) {
+    sessionStorage.setItem(accessPeriodBannerSessionKey, String(startedAt));
+  }
+
+  const remainingTime = accessPeriodBannerDuration - Math.max(0, Date.now() - startedAt);
+  if (remainingTime <= 0) {
+    accessPeriodBanner.hidden = true;
+    return;
+  }
+
+  accessPeriodBanner.hidden = false;
+  accessPeriodBannerTimer = window.setTimeout(() => {
+    accessPeriodBanner.hidden = true;
+  }, remainingTime);
+}
 function showCashConfirmation(message) {
   const modal = document.createElement('div');
   modal.className = 'entity-modal';
@@ -240,7 +317,7 @@ function renderView(viewName) {
       themePanel.className = 'panel enterprise-theme-panel';
       themePanel.innerHTML = `<h2>Thème de l’entreprise</h2><p class="panel-subtitle">Type d’activité : ${escapeHtml(activityTypeLabels[sessionUser.enterprise_activity_type] || 'Commerciale')}. Ce thème est la couleur par défaut de l’entreprise; un utilisateur peut choisir une couleur personnelle dans ses paramètres.</p><form id="enterprise-theme-form" class="entity-form"><label class="full">Couleur principale<select name="theme_color" required>${enterpriseThemes.map(option => `<option value="${option.value}">${option.label}</option>`).join('')}</select></label><div class="enterprise-theme-preview" aria-hidden="true">${enterpriseThemes.map(option => `<span class="enterprise-theme-swatch enterprise-theme-swatch-${option.value}" title="${option.label}"></span>`).join('')}</div><div class="entity-modal-actions full"><button class="modal-submit">Enregistrer le thème</button></div></form>`;
       passwordPanel.before(themePanel);
-      themePanel.querySelector('[name="theme_color"]').value = sessionUser.enterprise_theme_color || (sessionUser.enterprise_activity_type === 'pharmaceutical' ? 'green' : 'teal');
+      themePanel.querySelector('[name="theme_color"]').value = sessionUser.enterprise_theme_color || (sessionUser.enterprise_activity_type === 'pharmaceutical' ? 'green' : 'blue');
     }
     if (passwordPanel) {
       const personalThemePanel = document.createElement('section');
@@ -248,6 +325,11 @@ function renderView(viewName) {
       personalThemePanel.innerHTML = `<h2>Ma couleur d’interface</h2><p class="panel-subtitle">Ce choix ne modifie que votre interface. Sans choix personnel, la couleur par défaut de l’entreprise est utilisée.</p><form id="user-interface-theme-form" class="entity-form"><label class="full">Couleur de mon interface<select name="theme_color" required><option value="">Couleur par défaut de l’entreprise</option>${enterpriseThemes.map(option => `<option value="${option.value}">${option.label}</option>`).join('')}</select></label><div class="enterprise-theme-preview" aria-hidden="true">${enterpriseThemes.map(option => `<span class="enterprise-theme-swatch enterprise-theme-swatch-${option.value}" title="${option.label}"></span>`).join('')}</div><div class="entity-modal-actions full"><button class="modal-submit" type="submit">Enregistrer ma couleur</button></div></form>`;
       passwordPanel.before(personalThemePanel);
       personalThemePanel.querySelector('[name="theme_color"]').value = sessionUser.interface_theme || '';
+      const printPaperPanel = document.createElement('section');
+      printPaperPanel.className = 'panel print-paper-preference-panel';
+      printPaperPanel.innerHTML = `<h2>Format d’impression</h2><p class="panel-subtitle">Ce format sera proposé par défaut, mais vous pourrez le modifier avant chaque impression. L’imprimante et son pilote doivent prendre en charge le format choisi.</p><form id="print-paper-form" class="entity-form"><label class="full">Format proposé par défaut<select name="paper" required><option value="a4">A4</option><option value="58mm">Rouleau thermique 58 mm</option><option value="80mm">Rouleau thermique 80 mm</option></select></label><div class="entity-modal-actions full"><button class="modal-submit" type="submit">Enregistrer le format</button></div></form>`;
+      passwordPanel.before(printPaperPanel);
+      printPaperPanel.querySelector('[name="paper"]').value = preferredPrintPaper();
       passwordPanel.insertAdjacentHTML('beforebegin', '<section class="panel service-sales-settings-panel" id="service-sales-company-panel" hidden><h2>Autorisation de vente de services</h2><p class="panel-subtitle">Ce réglage concerne toute l’entreprise et ses succursales. Quand il est désactivé, aucune succursale ne peut vendre de services.</p><form id="company-service-sales-form" class="entity-form"><label class="full"><span>Autoriser la vente de services dans toute l’entreprise</span><input name="enterprise_enabled" type="checkbox" value="1"></label><div class="entity-modal-actions full"><button class="modal-submit">Enregistrer l’autorisation</button></div></form></section><section class="panel service-sales-settings-panel" id="service-sales-branch-panel" hidden><h2>Autorisation de vente de services de ma succursale</h2><p class="panel-subtitle">Ce réglage concerne uniquement cette succursale et reste soumis à l’autorisation de l’entreprise.</p><form id="branch-service-sales-form" class="entity-form"><label class="full"><span>Autoriser la vente de services dans ma succursale</span><input name="branch_enabled" type="checkbox" value="1"></label><div class="entity-modal-actions full"><button class="modal-submit">Enregistrer l’autorisation</button></div></form></section>');
     }
   }
@@ -803,14 +885,65 @@ function reportDocument(title, content, note = '', orientation = 'portrait') {
   const filters = reportFilterValues();
   const filterSummary = [filters.from && `Du ${formatReportDate(filters.from)}`, filters.to && `au ${formatReportDate(filters.to)}`, filters.search && `Recherche : ${filters.search}`].filter(Boolean).join(' · ');
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} · ${enterprise}</title><style>
-    @page{size:${orientation === 'landscape' ? 'A4 landscape' : 'A4'};margin:${orientation === 'landscape' ? '8mm' : '12mm'}}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#1d2926;margin:0}        @page{size:${orientation === 'landscape' ? 'A4 landscape' : 'A4'};margin:${orientation === 'landscape' ? '8mm' : '12mm'}}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#1d2926;margin:0}header{position:relative;display:flex;justify-content:center;align-items:center;text-align:center;border-bottom:2px solid #147c70;padding-bottom:12px;margin-bottom:18px}header>div{width:100%}h1{font-size:21px;color:#126b5e;margin:0 0 6px}h2{font-size:15px;margin:15px 0 8px}p{margin:4px 0;color:#53635d}.report-table,.data-table{width:100%;border-collapse:collapse;margin:12px 0 18px}.report-table th,.report-table td,.data-table th,.data-table td{border:1px solid #cfd9d3;padding:7px;text-align:left;font-size:10px}.report-table th,.data-table th{background:#eaf3ee;color:#254b42}.report-total-row td{font-weight:800;background:#eaf3ee;border-top:2px solid #147c70}.panel,.stat-card{border:0;box-shadow:none;padding:0;margin:10px 0}.dashboard-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat-card{border:1px solid #d9e3dd;padding:10px}.stat-label{display:block;font-size:10px;color:#53635d}.stat-value{font-size:17px;font-weight:bold;margin-top:5px}.status{border:1px solid #ccd8d1;padding:2px 5px}.empty-note{padding:10px;color:#53635d}.report-note{font-size:10px;color:#73807b;margin-top:12px}.report-company-footer{text-align:center;font-size:8px;color:#73807b;margin-top:20px}.signature-row{display:flex;justify-content:space-between;gap:30px;margin-top:38px}.signature-row div{width:42%;border-top:1px solid #697972;padding-top:6px;font-size:10px}.print-controls{position:sticky;top:0;background:#fff;padding:10px;text-align:right;border-bottom:1px solid #ddd}.print-controls button{border:0;border-radius:5px;padding:9px 14px;margin-left:6px;background:#147c70;color:#fff;font-weight:bold;cursor:pointer}@media print{.print-controls{display:none}}
-  </style></head><body><div class="print-controls"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button><button onclick="window.close()">Fermer</button></div><header><div><h1>${escapeHtml(title)}</h1><p class="report-company-name"><strong>${enterprise}</strong></p>${companyDetails}<p>${branch}</p>${filterSummary ? `<p>Période et filtres : ${escapeHtml(filterSummary)}</p>` : ''}</div></header><main>${content}${note ? `<p class="report-note">${escapeHtml(note)}</p>` : ''}</main><footer class="report-company-footer">${enterprise}</footer></body></html>`;
+    @page{size:${orientation === 'landscape' ? 'A4 landscape' : 'A4'};margin:${orientation === 'landscape' ? '8mm' : '12mm'}}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#1d2926;margin:0}header{position:relative;display:flex;justify-content:center;align-items:center;text-align:center;border-bottom:2px solid #147c70;padding-bottom:12px;margin-bottom:18px}header>div{width:100%}h1{font-size:21px;color:#126b5e;margin:0 0 6px}h2{font-size:15px;margin:15px 0 8px}p{margin:4px 0;color:#53635d}.report-table,.data-table{width:100%;border-collapse:collapse;margin:12px 0 18px}.report-table th,.report-table td,.data-table th,.data-table td{border:1px solid #cfd9d3;padding:7px;text-align:left;font-size:10px}.report-table th,.data-table th{background:#eaf3ee;color:#254b42}.report-total-row td{font-weight:800;background:#eaf3ee;border-top:2px solid #147c70}.panel,.stat-card{border:0;box-shadow:none;padding:0;margin:10px 0}.dashboard-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat-card{border:1px solid #d9e3dd;padding:10px}.stat-label{display:block;font-size:10px;color:#53635d}.stat-value{font-size:17px;font-weight:bold;margin-top:5px}.status{border:1px solid #ccd8d1;padding:2px 5px}.empty-note{padding:10px;color:#53635d}.report-note{font-size:10px;color:#73807b;margin-top:12px}.report-company-footer{text-align:center;font-size:8px;color:#73807b;margin-top:20px}.signature-row{display:flex;justify-content:space-between;gap:30px;margin-top:38px}.signature-row div{width:42%;border-top:1px solid #697972;padding-top:6px;font-size:10px}.print-controls{position:sticky;top:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;background:#fff;padding:10px;border-bottom:1px solid #ddd}.print-controls label{font-size:13px;font-weight:600}.print-controls select,.print-controls button{border:1px solid #cbd5e1;border-radius:5px;padding:9px 12px;font:inherit}.print-controls button{border:0;background:#147c70;color:#fff;font-weight:bold;cursor:pointer}.print-controls button:disabled{opacity:.6;cursor:wait}.print-hint{margin-right:auto;color:#53635d;font-size:11px}@media print{.print-controls{display:none!important}}
+  </style></head><body><div class="print-controls"><span class="print-hint">Choisissez la taille ici, puis sélectionnez l’imprimante dans la fenêtre d’impression.</span><label for="print-paper-select">Type d’imprimante / format :</label><select id="print-paper-select" aria-label="Type d’imprimante et format du papier">${printPaperOptionsMarkup()}</select><button type="button" data-start-print disabled>Préparation de la pièce…</button><button type="button" onclick="window.close()">Fermer</button></div><header><div><h1>${escapeHtml(title)}</h1><p class="report-company-name"><strong>${enterprise}</strong></p>${companyDetails}<p>${branch}</p>${filterSummary ? `<p>Période et filtres : ${escapeHtml(filterSummary)}</p>` : ''}</div></header><main>${content}${note ? `<p class="report-note">${escapeHtml(note)}</p>` : ''}</main><footer class="report-company-footer">${enterprise}</footer></body></html>`;
 }
 function reportPageOrientation(content) {
   const report = new DOMParser().parseFromString(content, 'text/html');
   const widestTable = [...report.querySelectorAll('table')].reduce((max, table) =>
     Math.max(max, table.querySelectorAll('thead th').length), 0);
   return widestTable >= 6 ? 'landscape' : 'portrait';
+}
+function thermalPrintRules(width, height = null) {
+  const tableFontSize = width <= 58 ? '7px' : width <= 80 ? '8px' : '9px';
+  const pageHeight = height === null ? 'auto' : `${height}mm`;
+  const margin = height === null ? '2mm' : '1mm';
+  return `@page{size:${width}mm ${pageHeight};margin:${margin}}@media print{
+    body[data-print-paper]{width:100%;margin:0;font-size:8px}
+    body[data-print-paper]>header{gap:4px;padding:0 0 2mm;margin:0 0 2mm}
+    body[data-print-paper]>header>div{width:100%}
+    body[data-print-paper]>main{width:100%;max-width:none;margin:0;padding:0;overflow:visible}
+    body[data-print-paper] h1{font-size:14px}
+    body[data-print-paper] h2{font-size:10px}
+    body[data-print-paper] .report-table,
+    body[data-print-paper] .data-table{width:100%;table-layout:fixed}
+    body[data-print-paper] .report-table th,
+    body[data-print-paper] .report-table td,
+    body[data-print-paper] .data-table th,
+    body[data-print-paper] .data-table td{padding:2px 1px;font-size:${tableFontSize};overflow-wrap:anywhere;white-space:normal}
+    body[data-print-paper] .dashboard-grid{grid-template-columns:1fr}
+    body[data-print-paper] .sale-invoice-pair{display:block;height:auto;min-height:0;overflow:visible;break-after:page;page-break-after:always}
+    body[data-print-paper] .sale-invoice-pair:last-child{break-after:auto;page-break-after:auto}
+    body[data-print-paper] .sale-invoice-pair>.sale-invoice{min-height:0;overflow:visible}
+    body[data-print-paper] .sale-invoice-header{grid-template-columns:1fr;gap:5px;padding-bottom:5px}
+    body[data-print-paper] .sale-invoice-company{gap:6px}
+    body[data-print-paper] .sale-invoice-company .report-company-logo{width:34px;height:34px;flex-basis:34px}
+    body[data-print-paper] .sale-invoice-heading{text-align:left}
+    body[data-print-paper] .sale-invoice-heading h1{font-size:16px}
+    body[data-print-paper] .sale-invoice-meta,
+    body[data-print-paper] .sale-invoice--payment-receipt .sale-invoice-meta{grid-template-columns:1fr;gap:4px;margin:6px 0}
+    body[data-print-paper] .sale-invoice-meta-card{min-height:0;padding:5px}
+    body[data-print-paper] .sale-invoice-table th,
+    body[data-print-paper] .sale-invoice-table td{padding:3px 2px;font-size:${tableFontSize};white-space:normal}
+    body[data-print-paper] .sale-invoice-summary{display:block;margin:6px 0}
+    body[data-print-paper] .sale-invoice-totals,
+    body[data-print-paper] .sale-payment-balance{width:100%}
+    body[data-print-paper] .sale-invoice-signature{margin-top:8px}
+    body[data-print-paper] .sale-payment-signatures{grid-template-columns:1fr;gap:4px}
+    body[data-print-paper] .purchase-voucher-heading{align-items:flex-start;flex-direction:column;gap:5px}
+    body[data-print-paper] .purchase-voucher-meta{grid-template-columns:1fr;gap:4px;margin:6px 0}
+    body[data-print-paper] .purchase-voucher .purchase-voucher-table th,
+    body[data-print-paper] .purchase-voucher .purchase-voucher-table td{padding:3px 2px;font-size:${tableFontSize}}
+    body[data-print-paper] .purchase-voucher .signature-row{flex-wrap:wrap;gap:4mm;margin-top:7mm}
+    body[data-print-paper] .cash-receipt-sheet{display:block;width:100%;height:auto;overflow:visible;break-after:auto;page-break-after:auto}
+    body[data-print-paper] .cash-receipt-grid-viewport{overflow:visible}
+    body[data-print-paper] .cash-receipt-grid{display:block;height:auto;transform:none}
+    body[data-print-paper] .cash-receipt-card{display:block;min-height:0;overflow:visible;margin:0 0 5mm;break-inside:auto;page-break-inside:auto}
+    body[data-print-paper] .cash-receipt-sheet--single .cash-receipt-card{grid-column:auto;grid-row:auto}
+    body[data-print-paper] .cash-receipt-card:not(:last-child){break-after:page;page-break-after:always}
+    body[data-print-paper] .stock-card-page{min-height:0;break-after:page;page-break-after:always}
+    body[data-print-paper] .stock-card-page:last-child{break-after:auto;page-break-after:auto}
+  }`;
 }
 async function openReportPreview() {
   const title = currentReportTitle();
@@ -1435,12 +1568,13 @@ async function openSaleForm(sale = null) {
   const branches=branchOptions.length?branchOptions:sessionUser?.succursale_id?[{succursale_id:sessionUser.succursale_id,name:sessionUser.branch_name||'Ma succursale'}]:[];
   branchSelect.innerHTML=branches.map(b=>`<option value="${Number(b.succursale_id)}">${escapeHtml(b.name)}</option>`).join('');branchSelect.value=String(sale?.succursale_id||activeBranchId||sessionUser?.succursale_id||branches[0]?.succursale_id||'');hideFixedBranchChoice(branchSelect);
   form.elements.namedItem('invoice_no').value=sale?.invoice_no||`FAC-${new Date().toISOString().slice(0,10).replaceAll('-','')}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
-  let catalog=null;
+  let catalog=null,catalogCategories=[];
   const loadCatalog=async()=>{
     linesBox.querySelectorAll('[data-sale-product]').forEach(select=>{select.disabled=true;select.innerHTML='<option value="">Chargement…</option>';});
     try {
       const selectedClient=clientSelect.value;
       catalog=await fetchReportData('sale-catalog',{succursale_id:branchSelect.value});
+      catalogCategories=[...new Map(catalog.products.filter(product=>product.category_id&&product.category_name).map(product=>[String(product.category_id),{id:String(product.category_id),name:product.category_name}])).values()].sort((a,b)=>a.name.localeCompare(b.name,'fr'));
       clientSelect.innerHTML='<option value="">Client comptoir</option>'+catalog.clients.map(c=>`<option value="${Number(c.client_id)}">${escapeHtml(c.name)}</option>`).join('');
       clientSelect.value=selectedClient;
       syncCounterClientField();
@@ -1457,11 +1591,28 @@ async function openSaleForm(sale = null) {
     }
   };
   const refreshSaleAvailability=row=>{const select=row.querySelector('[data-sale-product]'),hint=row.querySelector('[data-sale-available-stock]'),option=select.selectedOptions[0];if(!option?.value){hint.textContent='Stock disponible : —';return;}const available=Number(option.dataset.quantity||0),requested=Number(row.querySelector('[data-sale-quantity]').value||0),unit=option.dataset.unit||'';hint.textContent=`Stock disponible dans cette succursale : ${available} ${unit}${requested>available?' · Quantité demandée supérieure au stock':''}`;};
-  const fillSaleProducts=row=>{const select=row.querySelector('[data-sale-product]');if(!catalog)return;const previous=select.value,currency='';select.innerHTML='<option value="">Choisir un produit</option>'+catalog.products.filter(p=>!currency||p.monais===currency).map(p=>`<option value="${Number(p.produit_id)}" data-price="${Number(p.unit_price)}" data-currency="${escapeHtml(p.monais)}" data-quantity="${Number(p.quantity)}" data-unit="${escapeHtml(p.unit_symbol||p.unit_name||'')}" data-perishable="${Number(p.est_perisable)}" data-fractional="${Number(p.quantite_fractionnaire)}">${escapeHtml(p.name)} · ${escapeHtml(p.sku)} · ${Number(p.quantity)} ${escapeHtml(p.unit_symbol||p.unit_name||'')} · ${escapeHtml(p.monais)}</option>`).join('');select.value=previous;refreshSaleAvailability(row);};
+  const fillSaleProducts=row=>{
+    const select=row.querySelector('[data-sale-product]'),categorySelect=row.querySelector('[data-sale-category]');
+    if(!catalog)return;
+    const previous=select.value,category=categorySelect.value,query=row.querySelector('[data-sale-product-search]').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+    categorySelect.innerHTML='<option value="">Toutes les catégories</option>'+catalogCategories.map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join('');
+    categorySelect.value=category;
+    const matchingProducts=catalog.products.filter(product=>{
+      const categoryMatches=!category||String(product.category_id)===category;
+      const searchable=[product.name,product.sku,product.code_barre,product.category_name,product.unit_symbol,product.unit_name,product.monais].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+      return categoryMatches&&(!query||searchable.includes(query));
+    });
+    const selectedProduct=catalog.products.find(product=>String(product.produit_id)===previous);
+    if(selectedProduct&&!matchingProducts.some(product=>String(product.produit_id)===previous))matchingProducts.unshift(selectedProduct);
+    const placeholder=matchingProducts.length?'Choisir un produit':query||category?'Aucun produit correspondant':'Aucun produit disponible';
+    select.innerHTML=`<option value="">${placeholder}</option>`+matchingProducts.map(product=>`<option value="${Number(product.produit_id)}" data-price="${Number(product.unit_price)}" data-currency="${escapeHtml(product.monais)}" data-quantity="${Number(product.quantity)}" data-unit="${escapeHtml(product.unit_symbol||product.unit_name||'')}" data-perishable="${Number(product.est_perisable)}" data-fractional="${Number(product.quantite_fractionnaire)}">${escapeHtml(product.name)} · ${escapeHtml(product.sku)} · ${escapeHtml(product.category_name||'Sans catégorie')} · ${Number(product.quantity)} ${escapeHtml(product.unit_symbol||product.unit_name||'')} · ${escapeHtml(product.monais)}</option>`).join('');
+    select.value=previous;
+    refreshSaleAvailability(row);
+  };
   const refreshSaleLinePrice=row=>{const option=row.querySelector('[data-sale-product]').selectedOptions[0],field=row.querySelector('[data-sale-price-field]'),input=row.querySelector('[data-sale-price]'),manual=Boolean(option?.value)&&(Boolean(sale)||Number(option.dataset.price||0)<=0);field.hidden=!manual;field.style.display=manual?'':'none';input.disabled=!manual;input.required=manual;if(!manual)input.value='';else if(sale&&!input.value)input.value=option.dataset.price||'';};
-  const addLine=()=>{const row=document.createElement('div');row.dataset.saleLine='';row.className='sale-line';row.innerHTML='<label>Produit<select data-sale-product required><option value="">Chargement…</option></select><small data-sale-available-stock role="status">Stock disponible : —</small></label><label>Quantité<input type="number" min="0.001" step="any" value="1" data-sale-quantity required></label><label data-sale-price-field hidden>Prix de vente<input type="number" min="0.01" step="0.01" data-sale-price disabled></label><label class="sale-discount-toggle"><input type="checkbox" data-sale-discount> Réduction</label><label data-sale-discount-field hidden>Réduction (montant)<input type="number" min="0" step="0.01" value="0" data-sale-discount-amount disabled></label><strong data-sale-line-total>—</strong><button type="button" data-sale-remove aria-label="Retirer le produit">×</button>';linesBox.appendChild(row);fillSaleProducts(row);refreshSaleLinePrice(row);refreshSaleTotal();};
+  const addLine=()=>{const row=document.createElement('div');row.dataset.saleLine='';row.className='sale-line';row.innerHTML='<div class="sale-product-field"><label>Rechercher un produit<input type="search" data-sale-product-search placeholder="Nom, référence ou catégorie" autocomplete="off"></label><label>Catégorie<select data-sale-category aria-label="Filtrer les produits par catégorie"><option value="">Toutes les catégories</option></select></label><label class="sale-product-choice">Produit<select data-sale-product required><option value="">Chargement…</option></select><small data-sale-available-stock role="status">Stock disponible : —</small></label></div><label>Quantité<input type="number" min="0.001" step="any" value="1" data-sale-quantity required></label><label data-sale-price-field hidden>Prix de vente<input type="number" min="0.01" step="0.01" data-sale-price disabled></label><label class="sale-discount-toggle"><input type="checkbox" data-sale-discount> Réduction</label><label data-sale-discount-field hidden>Réduction (montant)<input type="number" min="0" step="0.01" value="0" data-sale-discount-amount disabled></label><strong data-sale-line-total>—</strong><button type="button" data-sale-remove aria-label="Retirer le produit">×</button>';linesBox.appendChild(row);fillSaleProducts(row);refreshSaleLinePrice(row);refreshSaleTotal();};
   function refreshSaleTotal(){const totals=new Map();linesBox.querySelectorAll('[data-sale-line]').forEach(row=>{const option=row.querySelector('[data-sale-product]').selectedOptions[0],savedPrice=Number(option?.dataset.price||0),price=sale?Number(row.querySelector('[data-sale-price]').value||0):savedPrice>0?savedPrice:Number(row.querySelector('[data-sale-price]').value||0),qty=Number(row.querySelector('[data-sale-quantity]').value||0),gross=price*qty,reduced=row.querySelector('[data-sale-discount]').checked,discount=reduced?Math.min(gross,Number(row.querySelector('[data-sale-discount-amount]').value||0)):0,line=Math.max(0,gross-discount),currency=option?.dataset.currency||'';if(currency)totals.set(currency,(totals.get(currency)||0)+line);row.querySelector('[data-sale-line-total]').textContent=moneyCurrencyLabel(line,currency);});serviceLinesBox.querySelectorAll('[data-service-line]').forEach(row=>{const currency=row.querySelector('[name=monais]').value,amount=Math.max(0,Number(row.querySelector('[name=quantity]').value||0)*Number(row.querySelector('[name=unit_price]').value||0)-Number(row.querySelector('[name=discount_amount]').value||0));if(currency)totals.set(currency,(totals.get(currency)||0)+amount);});const summary=[...totals].map(([currency,total])=>moneyCurrencyLabel(total,currency)).join(' · ')||moneyCurrencyLabel(0,'');const itemCount=[...linesBox.querySelectorAll('[data-sale-line]')].reduce((count,row)=>count+Number(row.querySelector('[data-sale-quantity]').value||0),0)+[...serviceLinesBox.querySelectorAll('[data-service-line]')].reduce((count,row)=>count+Number(row.querySelector('[name=quantity]').value||0),0);modal.querySelector('[data-sale-total]').textContent=`Totaux par monnaie : ${summary} · ${itemCount} article(s)`;}
-  const addServiceLine=(item=null)=>{const row=document.createElement('div');row.className='sale-line service-sale-line';row.dataset.serviceLine='';const codes=[...new Set([...(catalog?.currencies||[]),...(catalog?.products||[]).map(p=>p.monais),...(item?.monais?[item.monais]:[])])];row.innerHTML=`<label>Service<input name="service_name" maxlength="150" required></label><label>Quantité<input name="quantity" type="number" min="0.001" step="0.001" value="1" required></label><label>Prix unitaire<input name="unit_price" type="number" min="0.01" step="0.01" required></label><label>Remise<input name="discount_amount" type="number" min="0" step="0.01" value="0"></label><label>Monnaie<select name="monais" required><option value="">Monnaie</option>${codes.map(code=>`<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`).join('')}</select></label><button type="button" data-service-remove aria-label="Retirer le service">×</button>`;serviceLinesBox.append(row);if(item){row.querySelector('[name=service_name]').value=item.service_name;row.querySelector('[name=quantity]').value=item.quantity;row.querySelector('[name=unit_price]').value=item.unit_price;row.querySelector('[name=discount_amount]').value=item.discount_amount;row.querySelector('[name=monais]').value=item.monais;}};
+  const addServiceLine=(item=null)=>{const row=document.createElement('div');row.className='sale-line service-sale-line';row.dataset.serviceLine='';const codes=[...new Set([...(catalog?.currencies||[]),...(catalog?.products||[]).map(p=>p.monais),...(item?.monais?[item.monais]:[])])];row.innerHTML=`<label>Service<input name="service_name" maxlength="150" required></label><label>Quantité<input name="quantity" type="number" min="0.001" step="0.001" value="1" required></label><label>Prix unitaire<input name="unit_price" type="number" min="0.01" step="0.01" required></label><label>Remise<input name="discount_amount" type="number" min="0" step="0.01" value="0"></label><label>Monnaie<select name="monais" required><option value="">Monnaie</option>${codes.map(code=>`<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`).join('')}</select></label><button type="button" data-service-remove aria-label="Retirer le service">×</button>`;serviceLinesBox.append(row);if(item){row.querySelector('[name=service_name]').value=item.service_name??'';row.querySelector('[name=quantity]').value=item.quantity??1;row.querySelector('[name=unit_price]').value=item.unit_price??'';row.querySelector('[name=discount_amount]').value=item.discount_amount??0;row.querySelector('[name=monais]').value=item.monais??'';}};
   if(sale?.items?.length)sale.items.forEach(()=>addLine());else if(!sale)addLine();
   await loadCatalog();
   if(sale){
@@ -1492,8 +1643,8 @@ async function openSaleForm(sale = null) {
   serviceLinesBox.addEventListener('input',refreshSaleTotal);
   serviceLinesBox.addEventListener('change',refreshSaleTotal);
   serviceLinesBox.addEventListener('click',event=>{if(event.target.closest('[data-service-remove]')){event.target.closest('[data-service-line]').remove();refreshSaleTotal();}});
-  linesBox.addEventListener('input',event=>{if(event.target.matches('[data-sale-quantity]'))refreshSaleAvailability(event.target.closest('[data-sale-line]'));if(event.target.matches('[data-sale-quantity],[data-sale-price],[data-sale-discount-amount]'))refreshSaleTotal();});
-  linesBox.addEventListener('change',event=>{const row=event.target.closest('[data-sale-line]');if(event.target.matches('[data-sale-discount]')){const field=row.querySelector('[data-sale-discount-field]'),input=row.querySelector('[data-sale-discount-amount]');field.hidden=!event.target.checked;input.disabled=!event.target.checked;if(!event.target.checked)input.value='0';}if(event.target.matches('[data-sale-product]')){const quantityInput=row.querySelector('[data-sale-quantity]'),fractional=event.target.selectedOptions[0]?.dataset.fractional==='1';quantityInput.min='0.001';quantityInput.step='any';if(!fractional&&!Number.isInteger(Number(quantityInput.value)))quantityInput.value='1';if(sale)row.querySelector('[data-sale-price]').value=event.target.selectedOptions[0]?.dataset.price||'';refreshSaleAvailability(row);refreshSaleLinePrice(row);}refreshSaleTotal();});
+  linesBox.addEventListener('input',event=>{if(event.target.matches('[data-sale-product-search]'))fillSaleProducts(event.target.closest('[data-sale-line]'));if(event.target.matches('[data-sale-quantity]'))refreshSaleAvailability(event.target.closest('[data-sale-line]'));if(event.target.matches('[data-sale-quantity],[data-sale-price],[data-sale-discount-amount]'))refreshSaleTotal();});
+  linesBox.addEventListener('change',event=>{const row=event.target.closest('[data-sale-line]');if(event.target.matches('[data-sale-category]'))fillSaleProducts(row);if(event.target.matches('[data-sale-discount]')){const field=row.querySelector('[data-sale-discount-field]'),input=row.querySelector('[data-sale-discount-amount]');field.hidden=!event.target.checked;input.disabled=!event.target.checked;if(!event.target.checked)input.value='0';}if(event.target.matches('[data-sale-product]')){const quantityInput=row.querySelector('[data-sale-quantity]'),fractional=event.target.selectedOptions[0]?.dataset.fractional==='1';quantityInput.min='0.001';quantityInput.step='any';if(!fractional&&!Number.isInteger(Number(quantityInput.value)))quantityInput.value='1';if(sale)row.querySelector('[data-sale-price]').value=event.target.selectedOptions[0]?.dataset.price||'';refreshSaleAvailability(row);refreshSaleLinePrice(row);}refreshSaleTotal();});
   linesBox.addEventListener('click',event=>{if(event.target.closest('[data-sale-remove]')){event.target.closest('[data-sale-line]').remove();refreshSaleTotal();}});
   modal.querySelector('.modal-cancel').addEventListener('click',()=>modal.remove());
   form.addEventListener('submit',async event=>{
@@ -2629,6 +2780,15 @@ async function loadDashboardData() {
   const lowRows = document.getElementById('dash-low-stock'); if (!lowRows) return;
   const canViewStock = hasAccess('voir_stock');
   const canViewSales = hasAccess('voir_ventes');
+  container.querySelectorAll('[data-dash-stock-metric]').forEach(card => { card.hidden = !canViewStock; });
+  const salesMetric = container.querySelector('[data-dash-sales-metric]');
+  if (salesMetric) salesMetric.hidden = !canViewSales;
+  if (!canViewSales) {
+    container.querySelector('.dashboard-chart-panel')?.remove();
+    container.querySelector('.dashboard-recent-panel')?.remove();
+  } else {
+    loadSalesTopProducts();
+  }
   const [stocksResult, salesResult] = await Promise.allSettled([
     canViewStock ? fetchStockSummary() : Promise.resolve(null),
     canViewSales ? fetchReportPage('sales-list', 1) : Promise.resolve(null),
@@ -2649,9 +2809,17 @@ async function loadDashboardData() {
     showLoadError('dash-low-stock', stocksResult.reason, 4);
   }
   if (canViewSales) {
-    document.getElementById('dash-sales').textContent = salesResult.status === 'fulfilled'
-      ? Number(salesResult.value.pagination.total).toLocaleString('fr-FR')
-      : '—';
+    if (salesResult.status === 'fulfilled') {
+      document.getElementById('dash-sales').textContent = Number(salesResult.value.pagination.total).toLocaleString('fr-FR');
+      const recentRows = document.getElementById('dash-recent-sales');
+      if (recentRows) {
+        const sales = salesResult.value.rows.slice(0, 5);
+        recentRows.innerHTML = sales.length ? sales.map(sale => `<tr><td>${escapeHtml(sale.invoice_no)}</td><td>${escapeHtml(sale.client_name || 'Client comptoir')}</td><td>${escapeHtml(dateLabel(sale.sale_date))}</td><td>${escapeHtml(saleCurrencyAmounts(sale, 'total_amount'))}</td><td>${statusBadgeMarkup(sale.status, saleStatusLabel(sale.status))}</td></tr>`).join('') : '<tr><td colspan="5">Aucune vente enregistrée.</td></tr>';
+      }
+    } else {
+      document.getElementById('dash-sales').textContent = '—';
+      showLoadError('dash-recent-sales', salesResult.reason, 5);
+    }
   }
 }
 async function loadAccountingData() {
@@ -3276,6 +3444,7 @@ async function loadSession() {
     const result = await readJson(response);
     const enterpriseAccessBlocked = response.status === 403 && String(result.message || '').includes('Accès refusé');
     if (response.status === 401 || enterpriseAccessBlocked || (response.ok && result.success && !result.data)) {
+      sessionStorage.removeItem(accessPeriodBannerSessionKey);
       const paymentInvoiceId = Number(new URLSearchParams(window.location.search).get('payment_invoice') || 0);
       const loginUrl = new URL('login.html', window.location.href);
       if (enterpriseAccessBlocked) loginUrl.searchParams.set('reason', 'enterprise-access');
@@ -3289,7 +3458,6 @@ async function loadSession() {
     const user = result.data;
     if (user.type === 'super_admin') { window.location.replace('superadmin.html'); return; }
     sessionUser = user;
-    const accessPeriodBanner = document.getElementById('access-period-banner');
     if (accessPeriodBanner) {
       let accessPeriodMessage = '';
       if (user.trial_active) {
@@ -3302,8 +3470,7 @@ async function loadSession() {
         const expiration = String(user.subscription_expires_at).slice(0, 10).split('-').reverse().join('/');
         accessPeriodMessage = `Votre accès au système est actif jusqu’au ${expiration}. Il vous reste ${accessDays} jour${accessDays > 1 ? 's' : ''}.`;
       }
-      accessPeriodBanner.textContent = accessPeriodMessage;
-      accessPeriodBanner.hidden = accessPeriodMessage === '';
+      updateAccessPeriodBanner(user, accessPeriodMessage);
     }
     applyEnterpriseTheme(user.interface_theme || user.enterprise_theme_color);
     const localLanguage = localStorage.getItem('westock-language');
@@ -4096,6 +4263,7 @@ document.querySelector('[data-logout]')?.addEventListener('click', async event =
     const response = await fetch('../backend/public/auth.php?action=logout', {method:'POST', credentials:'include'});
     const result = await readJson(response);
     if (!response.ok || !result.success) throw new Error(result.message || 'Déconnexion impossible.');
+    sessionStorage.removeItem(accessPeriodBannerSessionKey);
     window.location.replace('login.html');
   } catch (error) {
     button.disabled = false;
@@ -4462,25 +4630,85 @@ function printReportInWindow(printWindow, title, content, note = '', orientation
       window.setTimeout(resolve, 3000);
     })));
     if (printWindow.closed) return;
-    printWindow.document.querySelectorAll('.sale-invoice-pair .sale-invoice').forEach(invoice => {
-      const availableHeight = invoice.clientHeight;
-      const contentHeight = invoice.scrollHeight;
-      if (availableHeight > 0 && contentHeight > availableHeight) {
-        const scale = availableHeight / contentHeight;
-        invoice.style.width = `${100 / scale}%`;
-        invoice.style.transform = `scale(${scale})`;
-        invoice.style.transformOrigin = 'top left';
+    const printButton = printWindow.document.querySelector('[data-start-print]');
+    const paperSelect = printWindow.document.getElementById('print-paper-select');
+    if (!printButton || !paperSelect) {
+      showToast('Le choix du format d’impression est indisponible. Fermez cette fenêtre et réessayez.');
+      return;
+    }
+    printButton.textContent = 'Imprimer';
+    const customSize = printWindow.document.querySelector('[data-print-custom-size]');
+    const customWidth = printWindow.document.querySelector('[data-print-custom-width]');
+    const customHeight = printWindow.document.querySelector('[data-print-custom-height]');
+    if (!customSize || !customWidth || !customHeight) {
+      showToast('Le choix des dimensions personnalisées est indisponible. Fermez cette fenêtre et réessayez.');
+      return;
+    }
+    const syncPrintChoice = () => {
+      const isCustom = paperSelect.value === 'custom';
+      customSize.hidden = !isCustom;
+      customWidth.required = isCustom;
+      customHeight.required = isCustom;
+      const dimensionsValid = !isCustom || [customWidth, customHeight].every(input =>
+        Number.isFinite(input.valueAsNumber) && input.valueAsNumber >= 10 && input.valueAsNumber <= 2000);
+      printButton.disabled = !supportedPrintFormats.has(paperSelect.value) || !dimensionsValid;
+    };
+    paperSelect.addEventListener('change', syncPrintChoice);
+    customWidth.addEventListener('input', syncPrintChoice);
+    customHeight.addEventListener('input', syncPrintChoice);
+    syncPrintChoice();
+    printButton.addEventListener('click', () => {
+      const format = availablePrintFormats.find(option => option.value === paperSelect.value);
+      if (!format) {
+        showToast('Sélectionnez un format d’imprimante pris en charge.');
+        return;
       }
+      const width = format.value === 'custom' ? customWidth.valueAsNumber : format.width;
+      const height = format.value === 'custom' ? customHeight.valueAsNumber : format.height;
+      if (format.value === 'custom' && ![width, height].every(value => Number.isFinite(value) && value >= 10 && value <= 2000)) {
+        showToast('Saisissez une largeur et une hauteur entre 10 et 2000 mm.');
+        return;
+      }
+      const {body, head} = printWindow.document;
+      body.removeAttribute('data-print-paper');
+      let paperRules = printWindow.document.getElementById('selected-paper-rules');
+      if (paperRules) paperRules.remove();
+      const saleInvoices = [...printWindow.document.querySelectorAll('.sale-invoice-pair .sale-invoice')];
+      saleInvoices.forEach(invoice => {
+        invoice.style.removeProperty('width');
+        invoice.style.removeProperty('transform');
+        invoice.style.removeProperty('transform-origin');
+      });
+      if (format.value !== 'a4') {
+        body.dataset.printPaper = format.value;
+        paperRules = printWindow.document.createElement('style');
+        paperRules.id = 'selected-paper-rules';
+        paperRules.textContent = thermalPrintRules(width, height);
+        head.append(paperRules);
+      } else {
+        saleInvoices.forEach(invoice => {
+          const availableHeight = invoice.clientHeight;
+          const contentHeight = invoice.scrollHeight;
+          if (availableHeight > 0 && contentHeight > availableHeight) {
+            const scale = availableHeight / contentHeight;
+            invoice.style.width = `${100 / scale}%`;
+            invoice.style.transform = `scale(${scale})`;
+            invoice.style.transformOrigin = 'top left';
+          }
+        });
+      }
+      printWindow.focus();
+      printWindow.setTimeout(() => {
+        if (!printWindow.closed) printWindow.print();
+      }, 300);
     });
-    printWindow.focus();
-    window.setTimeout(() => {
-      if (!printWindow.closed) printWindow.print();
-    }, 300);
   };
   // L’écouteur doit être installé avant document.close(), qui peut déclencher load immédiatement.
   printWindow.addEventListener('load', startPrinting, {once:true});
   printWindow.document.open();
   let documentHtml = reportDocument(title, content, note, orientation);
+  documentHtml = documentHtml.replace('</style></head>', '.print-controls{flex-wrap:wrap}.print-custom-size{display:flex;gap:8px}.print-custom-size label{display:grid;gap:3px;font-size:11px}.print-custom-size input{width:110px;border:1px solid #cbd5e1;border-radius:5px;padding:9px 12px;font:inherit}.print-controls [hidden]{display:none!important}</style></head>');
+  documentHtml = documentHtml.replace('</select><button type="button" data-start-print', '</select><div class="print-custom-size" data-print-custom-size hidden><label>Largeur (mm)<input type="number" min="10" max="2000" step="0.1" data-print-custom-width></label><label>Hauteur (mm)<input type="number" min="10" max="2000" step="0.1" data-print-custom-height></label></div><button type="button" data-start-print');
   documentHtml = documentHtml.replace('</style>', '@media print{.print-controls{display:none!important}main{width:100%;max-width:100%;overflow:visible}.report-table,.data-table{width:100%;max-width:100%;table-layout:fixed;break-inside:auto;page-break-inside:auto}thead{display:table-header-group}tfoot{display:table-footer-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{overflow-wrap:anywhere;vertical-align:top}h1,h2,h3{break-after:avoid;page-break-after:avoid}.stat-card,.signature-row,.report-note{break-inside:avoid;page-break-inside:avoid}.sale-invoice-qr{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:9px}.sale-invoice-qr img{width:72px;height:72px}img{max-width:100%;height:auto}}</style>');
   documentHtml = documentHtml.replace('</style>', '@media print{.document-qr{display:flex;align-items:center;justify-content:center;gap:6px;margin:7px 0;font-size:8px;text-align:center;overflow-wrap:anywhere;break-inside:avoid;page-break-inside:avoid}.document-qr img{display:block;width:64px;height:64px;flex:0 0 64px}.cash-receipt-card .document-qr{gap:2px;margin:2px 0}.cash-receipt-card .document-qr img{width:34px;height:34px;flex-basis:34px}.cash-receipt-card .document-qr span{display:none}}</style>');
   if (content.includes('cash-receipt-sheet')) {
@@ -4704,7 +4932,7 @@ async function printPurchaseVoucher(button) {
     const data = await fetchReportData('purchase-voucher', {achat_id:button.dataset.purchaseVoucher});
     const voucher = purchaseVoucherMarkup(data);
     printReportInWindow(printWindow, voucher.title, voucher.content, '', voucher.orientation);
-    showToast('Bon prêt : impression lancée.');
+    showToast('Bon prêt : choisissez le format avant l’impression.');
   } catch (error) { printWindow.close(); showToast(`Impression du bon impossible : ${error.message}`); }
   finally {
     button.disabled = false;
@@ -5544,9 +5772,23 @@ document.addEventListener('submit', async event => {
 document.addEventListener('submit', async event => {
   const profileForm = event.target.closest('#profile-form');
   const passwordForm = event.target.closest('#password-form');
-  if (!profileForm && !passwordForm) return;
+  const printPaperForm = event.target.closest('#print-paper-form');
+  if (!profileForm && !passwordForm && !printPaperForm) return;
   event.preventDefault();
   try {
+    if (printPaperForm) {
+      const response = await fetch('../backend/public/auth.php?action=preferred-print-paper', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        credentials: 'include',
+        body: JSON.stringify(Object.fromEntries(new FormData(printPaperForm)))
+      });
+      const result = await readJson(response);
+      if (!response.ok || !result.success) throw new Error(result.message || 'Enregistrement du format d’impression impossible.');
+      sessionUser.preferred_print_paper = result.data.paper;
+      showToast('Format d’impression enregistré.');
+      return;
+    }
     const isProfile = Boolean(profileForm);
     const response = await fetch(`../backend/public/auth.php?action=${isProfile ? 'profile' : 'change-password'}`, {
       method: isProfile ? 'PATCH' : 'POST',

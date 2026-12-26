@@ -23,25 +23,50 @@
     body{margin:0;background:#f5f7f3;color:#1d2926}.admin-top{height:66px;background:#183b35;color:#fff;padding:0 4%;display:flex;justify-content:space-between;align-items:center}.admin-top strong{font:700 20px 'Space Grotesk'}.logout,.currency-submit{background:#f07f5f;color:#fff;border:0;padding:10px 14px;border-radius:6px;font-weight:700;cursor:pointer}.admin-shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:calc(100vh - 66px)}.admin-sidebar{background:#183b35;color:#d8e8e3;padding:28px 16px;display:flex;flex-direction:column;gap:8px}.admin-sidebar-label{margin:0 12px 10px;color:#89aaa1;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}.admin-nav-item{width:100%;padding:12px;border:0;border-radius:7px;background:transparent;color:#aac3bd;text-align:left;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.admin-nav-item:hover,.admin-nav-item.active{background:#2a5e54;color:#fff}.admin-nav-item span{display:inline-block;width:28px;font-size:17px}.admin-content{width:100%;max-width:1250px;margin:0 auto;padding:38px 4%}.admin-heading{margin-bottom:24px}.admin-heading h1{font:600 32px 'Space Grotesk';margin:0}.admin-heading p,.admin-panel>p{color:#73807b}.admin-view[hidden]{display:none}.admin-panel{background:#fff;border:1px solid #e6ebe7;border-radius:10px;padding:22px;margin-top:18px;overflow:auto}.admin-panel h2{margin:0;font:600 20px 'Space Grotesk'}.currency-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:18px 0}.currency-form label{display:flex;flex-direction:column;gap:6px;color:#51615b;font-size:12px;font-weight:700}.currency-form input{min-width:180px;padding:10px;border:1px solid #e6ebe7;border-radius:6px;font:inherit}.admin-table{width:100%;border-collapse:collapse;min-width:520px}.admin-table th,.admin-table td{padding:13px;text-align:left;border-bottom:1px solid #edf1ee;font-size:12px}.admin-table th{font-size:10px;color:#73807b;text-transform:uppercase}.status-button{border:0;border-radius:6px;padding:8px 10px;font-weight:700;font-size:11px;cursor:pointer}.activate{background:#dcefe8;color:#147c70}.deactivate{background:#fde8e4;color:#bb5149}.admin-message{position:fixed;right:20px;bottom:20px;background:#183b35;color:#fff;padding:12px 15px;border-radius:6px;display:none;z-index:5}.admin-message.visible{display:block}@media(max-width:700px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{padding:12px;display:flex;flex-direction:row;overflow:auto}.admin-sidebar-label{display:none}.admin-nav-item{white-space:nowrap;width:auto}.admin-content{padding:25px 16px}.admin-heading h1{font-size:27px}}
   </style>
   <link rel="stylesheet" href="component-polish.css?v=20261024-alba-gest-brand">
-  <link rel="stylesheet" href="superadmin.css?v=20261104-enterprise-delete-visible">
+  <link rel="stylesheet" href="superadmin.css?v=20261226-logistics-dashboard-v2">
   <link rel="stylesheet" href="datasets.css?v=20261109-dataset-library">
 </head>
 <body>
-  <header class="admin-top"><strong>ALBA-GEST · Super administration</strong><button class="logout" id="logout">Se déconnecter</button></header>
   <div class="admin-shell">
     <aside class="admin-sidebar" aria-label="Menu super administrateur">
+      <a class="admin-brand" href="#dashboard" data-admin-view="dashboard" aria-label="ALBA-GEST, tableau de bord">
+        <span class="admin-brand-mark" aria-hidden="true">A</span>
+        <span class="admin-brand-copy">ALBA-GEST<small>SUPER ADMINISTRATION</small></span>
+      </a>
       <p class="admin-sidebar-label">Administration</p>
-      <button class="admin-nav-item active" type="button" data-admin-view="enterprises"><span>▦</span>Entreprises</button>
-      <button class="admin-nav-item" type="button" data-admin-view="notifications"><span>✉</span>Notifications email</button>
-      <button class="admin-nav-item" type="button" data-admin-view="super-admins"><span>♙</span>Super administrateurs</button>
-      <button class="admin-nav-item" type="button" data-admin-view="modules"><span>◈</span>Droits des modules</button>
-      <button class="admin-nav-item" type="button" data-admin-view="settings"><span>⚙</span>Paramètres</button>
-      <button class="admin-nav-item" type="button" data-admin-view="currencies"><span>¤</span>Monnaies</button>
-      <button class="admin-nav-item" type="button" data-admin-view="datasets"><span>▤</span>Jeux de données</button>
-      <button class="admin-nav-item" type="button" data-admin-view="profile"><span>♙</span>Mon profil</button>
+      <button class="admin-nav-item" type="button" data-admin-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg>Tableau de bord</button>
+      <button class="admin-nav-item" type="button" data-admin-view="enterprises"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V5l7-2v18M19 21V9l-7-2"/><path d="M8 7h1m-1 4h1m-1 4h1m7-2h1m-1 4h1"/></svg>Entreprises</button>
+      <button class="admin-nav-item" type="button" data-admin-view="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Notifications email</button>
+      <button class="admin-nav-item" type="button" data-admin-view="super-admins"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m3-13a4 4 0 0 1 0 8m2 5v-2a7 7 0 0 0-3-5.7"/></svg>Super administrateurs</button>
+      <button class="admin-nav-item" type="button" data-admin-view="modules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5m-18 5 9 5 9-5"/></svg>Droits des modules</button>
+      <button class="admin-nav-item" type="button" data-admin-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9L16 21h-3l-.3-1.9a8 8 0 0 1-1.6-.9l-1.7.7L8 16.5l1.4-1.1a7 7 0 0 1 0-1.8L8 12.5l1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9L13 8h3l.3 1.9a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.2 1.4Z" transform="translate(-1 -2)"/></svg>Paramètres</button>
+      <button class="admin-nav-item" type="button" data-admin-view="currencies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20m5-16H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Monnaies</button>
+      <button class="admin-nav-item" type="button" data-admin-view="datasets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8m-8 4h8m-8 4h5"/></svg>Jeux de données</button>
+      <button class="admin-nav-item" type="button" data-admin-view="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Mon profil</button>
     </aside>
-    <main class="admin-content">
-      <header class="admin-heading"><h1 id="admin-page-title">Gestion des entreprises</h1><p id="admin-page-description">Configurez les notifications et gérez les comptes inscrits sur la plateforme.</p></header>
+    <div class="admin-main">
+      <header class="admin-top">
+        <label class="admin-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="admin-search" type="search" placeholder="Rechercher une entreprise..." aria-label="Rechercher une entreprise"></label>
+        <div class="admin-top-actions">
+          <span class="admin-date"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span id="admin-current-date"></span></span>
+          <span class="admin-user"><span class="admin-user-avatar" aria-hidden="true">A</span><span><strong id="admin-user-name">Super administrateur</strong><small>Super administrateur</small></span></span>
+          <button class="logout" id="logout" type="button">Se déconnecter</button>
+        </div>
+      </header>
+      <main class="admin-content">
+      <header class="admin-heading"><div><h1 id="admin-page-title">Tableau de bord</h1><p id="admin-page-description">Vue d’ensemble des entreprises et des abonnements de la plateforme.</p></div></header>
+      <section class="admin-view admin-dashboard" id="admin-view-dashboard">
+        <div class="dashboard-stats" aria-label="Indicateurs de la plateforme">
+          <article class="dashboard-stat"><span class="dashboard-stat-icon stat-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V5l7-2v18M19 21V9l-7-2"/><path d="M8 7h1m-1 4h1m-1 4h1"/></svg></span><div><p>Entreprises inscrites</p><strong id="dashboard-total">—</strong><small>Comptes enregistrés</small></div></article>
+          <article class="dashboard-stat"><span class="dashboard-stat-icon stat-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><p>Abonnements actifs</p><strong id="dashboard-active">—</strong><small>Entreprises abonnées</small></div></article>
+          <article class="dashboard-stat"><span class="dashboard-stat-icon stat-orange" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><p>Essais en cours</p><strong id="dashboard-trials">—</strong><small>Périodes d’essai actives</small></div></article>
+          <article class="dashboard-stat"><span class="dashboard-stat-icon stat-purple" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span><div><p>À renouveler ou inactives</p><strong id="dashboard-inactive">—</strong><small>Abonnement ou essai à vérifier</small></div></article>
+        </div>
+        <section class="admin-panel dashboard-enterprises">
+          <div class="dashboard-panel-heading"><div><h2>Entreprises inscrites</h2><p id="dashboard-enterprise-caption">Aperçu des entreprises enregistrées sur la plateforme.</p></div><button class="dashboard-view-all" type="button" data-admin-view="enterprises">Voir toutes les entreprises</button></div>
+          <div class="dashboard-table-wrap"><table class="admin-table dashboard-table"><thead><tr><th>Entreprise</th><th>Secteur</th><th>Email</th><th>Date d’inscription</th><th>Statut</th></tr></thead><tbody id="dashboard-enterprise-list"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
+        </section>
+      </section>
       <section class="admin-view" id="admin-view-enterprises">
         <div class="admin-panel enterprise-admin-panel"><table class="admin-table enterprise-admin-table"><thead><tr><th>Entreprise</th><th>Type</th><th>Email</th><th>Date</th><th>Statut</th><th>Action</th><th>Succursales (actuelles / maximum)</th><th>Modules</th><th class="enterprise-delete-column">Suppression</th></tr></thead><tbody id="enterprise-list"><tr><td colspan="9">Chargement…</td></tr></tbody></table></div>
       </section>
@@ -154,7 +179,8 @@
           </form>
         </div>
       </section>
-    </main>
+      </main>
+    </div>
   </div>
   <div class="admin-edit-backdrop" id="super-admin-edit-modal" hidden>
     <section class="admin-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="super-admin-edit-title">
@@ -185,7 +211,7 @@
   </div>
   <div class="admin-message" id="admin-message" role="status"></div>
   <script src="password-toggle.js?v=20261011-ui-polish-2"></script>
-  <script src="interface-language.js?v=20261024-interface-navigation"></script>
-  <script src="superadmin.js?v=20261222-subscription-duration"></script>
+  <script src="interface-language.js?v=20261226-print-dialog-selection"></script>
+  <script src="superadmin.js?v=20261226-logistics-dashboard-v2"></script>
 </body>
 </html>

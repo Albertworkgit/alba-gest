@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="reports.css?v=20261016-responsive-toolbar">
   <link rel="stylesheet" href="charts.css?v=20261017-sales-bar-levels">
   <link rel="stylesheet" href="crud-actions.css?v=20261215-sale-edit-actions">
-  <link rel="stylesheet" href="component-polish.css?v=20261104-user-interface-themes">
+  <link rel="stylesheet" href="component-polish.css?v=20261226-sticky-sidebar-version-date">
   <link rel="stylesheet" href="datasets.css?v=20261109-dataset-library">
   <style>
     .app-footer{display:flex;justify-content:center;align-items:center;gap:6px;color:#95a09b;font-size:11px;padding:30px 0 5px}
@@ -28,8 +28,8 @@
     :root{--teal:#198754;--teal-dark:#146f45;--mint:#e8f5ed;--coral:#ed8063;--focus-ring:0 0 0 3px rgb(25 135 84 / 12%)}
     .primary-button,.login-submit,.register-submit,.admin-submit,.modal-submit,.cash-create,.role-create-action,.user-create-action{background:#198754!important;box-shadow:0 4px 12px rgb(25 135 84 / 18%)}
     .primary-button:hover,.login-submit:hover,.register-submit:hover,.admin-submit:hover,.modal-submit:hover,.cash-create:hover,.role-create-action:hover,.user-create-action:hover{background:#146f45!important}
-    .brand-mark,.auth-brand-mark,.register-brand span{background:var(--coral)!important}
-    .nav-item.active,.admin-nav-item.active,.admin-nav-item:hover{box-shadow:inset 3px 0 #198754}
+    .auth-brand-mark,.register-brand span{background:var(--coral)!important}
+    .nav-item.active,.admin-nav-item.active,.admin-nav-item:hover{box-shadow:none}
     .text-button,.theme-option:hover,.theme-option.selected,.auth-form-footer a,.auth-simple-footer a{color:#146f45}
     .theme-option:hover,.theme-option.selected{background:#e8f5ed}
     .cash-open,.cash-action-in,.cash-submit-in,.user-action-edit,.purchase-voucher-button,.movement-report-button,.report-toolbar button,.report-dialog-actions button,button[data-product-edit],button[data-category-edit],button[data-branch-edit],button[data-user-edit],button[data-role-edit],button[data-supplier-edit],button[data-client-edit],button[data-stock-edit]{border-color:#b9dfc8;background:#e8f5ed;color:#176b45}
@@ -54,26 +54,26 @@
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <div class="brand"><span class="brand-mark">A</span><span class="brand-copy"><span>ALBA-GEST<span class="brand-dot">.</span></span><small data-enterprise-name>Gestion de stock</small></span></div>
+      <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 8 4-5h10l4 5-9 13L3 8Z"/><path d="M3 8h18M7 3l5 5 5-5M8 8l4 13 4-13"/></svg></span><span class="brand-copy"><span>ALBA-GEST<span class="brand-dot">.</span></span><small data-enterprise-name>Gestion de stock</small></span></div>
       <p class="eyebrow nav-section" data-nav-section hidden>Espace de travail</p>
       <nav class="nav-list" aria-label="Navigation principale">
-        <button class="nav-item active" data-view="dashboard" data-access="voir_stock|voir_ventes|voir_approvisionnements|voir_caisse" hidden><span class="nav-icon">⌂</span>Vue d'ensemble</button>
-        <button class="nav-item" data-view="stock" data-access="voir_stock" hidden><span class="nav-icon">▦</span>Stock</button>
-        <button class="nav-item" data-view="data-library" data-access="voir_stock" hidden><span class="nav-icon">▤</span>Jeux de données</button>
-        <button class="nav-item" data-view="stock-risk" data-access="voir_risques_stock" data-enterprise-module="stock_risk" hidden><span class="nav-icon">⚠</span>Risques de stock</button>
-        <button class="nav-item" data-view="procurement" data-access="voir_approvisionnements" hidden><span class="nav-icon">⇅</span>Approvisionnements</button>
-        <button class="nav-item" data-view="sales" data-access="voir_ventes" hidden><span class="nav-icon">↗</span>Ventes</button>
-        <button class="nav-item" data-view="cash" data-access="voir_caisse" hidden><span class="nav-icon">▣</span>Caisse</button>
-        <button class="nav-item" data-view="accounting" data-access="voir_comptabilite" hidden><span class="nav-icon">◫</span>Comptabilité</button>
+        <button class="nav-item active" data-view="dashboard" data-access="voir_stock|voir_ventes|voir_approvisionnements|voir_caisse" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></svg></span>Vue d'ensemble</button>
+        <button class="nav-item" data-view="stock" data-access="voir_stock" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7ZM3 7l9 4 9-4M12 11v10M7 5l9 4"/></svg></span>Stock</button>
+        <button class="nav-item" data-view="data-library" data-access="voir_stock" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4zM4 9h16M9 4v16M15 4v16"/></svg></span>Jeux de données</button>
+        <button class="nav-item" data-view="stock-risk" data-access="voir_risques_stock" data-enterprise-module="stock_risk" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg></span>Risques de stock</button>
+        <button class="nav-item" data-view="procurement" data-access="voir_approvisionnements" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7zM7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg></span>Approvisionnements</button>
+        <button class="nav-item" data-view="sales" data-access="voir_ventes" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L21 9H6M10 21h.01M18 21h.01"/></svg></span>Ventes</button>
+        <button class="nav-item" data-view="cash" data-access="voir_caisse" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18v14H3zM3 9h18M7 4h10M16 14h2"/></svg></span>Caisse</button>
+        <button class="nav-item" data-view="accounting" data-access="voir_comptabilite" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h3M15 15h1"/></svg></span>Comptabilité</button>
         <p class="eyebrow nav-section" data-nav-section hidden>Administration</p>
-        <button class="nav-item" data-view="branches" data-access="voir_succursales" hidden><span class="nav-icon">⌂</span>Succursales</button>
-        <button class="nav-item" data-view="clients" data-access="voir_clients" hidden><span class="nav-icon">♙</span>Clients</button>
-        <button class="nav-item" data-view="client-order" data-access="*" hidden><span class="nav-icon">＋</span>Portail client</button>
-        <button class="nav-item" data-view="users" data-access="gerer_utilisateurs|gerer_roles" hidden><span class="nav-icon">♙</span>Utilisateurs & rôles</button>
+        <button class="nav-item" data-view="branches" data-access="voir_succursales" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h2M14 10h2M9 14h2M14 14h2M10 21v-3h4v3"/></svg></span>Succursales</button>
+        <button class="nav-item" data-view="clients" data-access="voir_clients" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span>Clients</button>
+        <button class="nav-item" data-view="client-order" data-access="*" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h10l3 3v15H4V3h3ZM8 3v5h8V3M8 13h8M8 17h5"/></svg></span>Portail client</button>
+        <button class="nav-item" data-view="users" data-access="gerer_utilisateurs|gerer_roles" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM17 11h5M19.5 8.5v5"/></svg></span>Utilisateurs & rôles</button>
         <p class="eyebrow nav-section" data-nav-section hidden>Espace succursale</p>
-        <button class="nav-item" data-view="requests" data-access="branch_requests" hidden><span class="nav-icon">✉</span>Demandes reçues <b class="nav-badge" hidden>0</b></button>
-        <button class="nav-item" data-view="branch-dashboard" data-access="voir_stock" hidden><span class="nav-icon">▣</span>Vue de la succursale</button>
-        <button class="nav-item" data-view="settings" data-access="session" hidden><span class="nav-icon">⚙</span>Paramètres</button>
+        <button class="nav-item" data-view="requests" data-access="branch_requests" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v14H3zM3 7l9 7 9-7"/></svg></span>Demandes reçues <b class="nav-badge" hidden>0</b></button>
+        <button class="nav-item" data-view="branch-dashboard" data-access="voir_stock" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 21h18M5 21V4h14v17M9 8h2M14 8h2M9 12h2M14 12h2M9 16h2M14 16h2"/></svg></span>Vue de la succursale</button>
+        <button class="nav-item" data-view="settings" data-access="session" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9L16 20h-3l-.3-1.8a8 8 0 0 1-1.7-.9l-1.6.7L8 15.6l1.4-1.1a7 7 0 0 1 0-1.8L8 11.6l1.4-2.4 1.6.7a8 8 0 0 1 1.7-.9L13 7h3l.2 2a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 2.3Z"/></svg></span>Paramètres</button>
       </nav>
       <div class="sidebar-bottom">
         <a class="support-card" href="../guide.text" target="_blank" rel="noopener"><span class="support-icon">?</span><div><strong>Besoin d'aide ?</strong><small>Centre de support</small></div><span>→</span></a>
@@ -100,15 +100,16 @@
       <div class="page-content">
         <section class="page-heading"><div><p class="kicker" id="page-kicker">TABLEAU DE BORD</p><h1 id="page-title">Chargement de votre espace…</h1><p class="muted" id="page-description">Récupération des informations de votre compte.</p></div><button class="primary-button" id="primary-action" hidden></button></section>
         <div id="view-container"></div>
-        <footer class="app-footer">ALBERT WORK Tous droits réservés © 2026</footer>
+        <footer class="app-footer">ALBERT WORK Tous droits réservés © 2026 <span data-app-version>Version en cours…</span></footer>
       </div>
     </main>
   </div>
   <div class="toast" id="toast">Action enregistrée</div>
   <script src="password-toggle.js?v=20261011-ui-polish-2"></script>
   <script src="password-feedback.js"></script>
-  <script src="interface-language.js?v=20261104-per-user-interface-theme"></script>
+  <script src="interface-language.js?v=20261226-print-dialog-selection"></script>
   <script type="module" src="build/qrCode.js?v=20261112-invoice-qr-fix"></script>
-  <script src="app.js?v=20261222-subscription-duration"></script>
+  <script src="app-version.js?v=20261226-build-version"></script>
+  <script src="app.js?v=20261226-print-media-options"></script>
 </body>
 </html>

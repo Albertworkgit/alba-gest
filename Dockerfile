@@ -19,12 +19,18 @@ RUN a2enmod rewrite headers
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
+ARG APP_BUILD_DATE
+ARG SOURCE_DATE_EPOCH
 
 # Dépendances PHP (FPDF, PHPMailer) installées dans l'image
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
 
 COPY . .
+RUN if [ -n "$APP_BUILD_DATE" ]; then build_date="$APP_BUILD_DATE"; \
+    elif [ -n "$SOURCE_DATE_EPOCH" ]; then build_date="$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d)"; \
+    else build_date="$(date -u +%Y-%m-%d)"; fi \
+    && printf '%s\n' "$build_date" > front/build-version.txt
 
 # Assets générés par l'étape frontend (front/build est ignoré par Git)
 COPY --from=frontend /app/front/build ./front/build

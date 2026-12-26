@@ -28,14 +28,21 @@ let activatingEnterpriseId = 0;
 const message = document.getElementById('admin-message');
 const adminPageTitle = document.getElementById('admin-page-title');
 const adminPageDescription = document.getElementById('admin-page-description');
+const adminSearch = document.getElementById('admin-search');
+const dashboardEnterpriseList = document.getElementById('dashboard-enterprise-list');
 let editingCurrencyCode = null;
 let superAdminPage = 1;
 let superAdminPageSize = 10;
 let currentSuperAdminId = 0;
+let loadedEnterprises = [];
+
+const currentDate = new Intl.DateTimeFormat('fr-FR', {day: 'numeric', month: 'short', year: 'numeric'}).format(new Date());
+document.getElementById('admin-current-date').textContent = currentDate;
 
 // Affiche le module choisi dans le menu du super administrateur.
 function setAdminView(viewName, updateAddress = true) {
   const views = {
+    dashboard: ['Tableau de bord', 'Vue d’ensemble des entreprises et des abonnements de la plateforme.'],
     enterprises: ['Gestion des entreprises', 'Activez ou désactivez les comptes inscrits sur la plateforme.'],
     notifications: ['Notifications email', 'Gérez les adresses qui reçoivent les nouvelles demandes de création d’entreprise.'],
     'super-admins': ['Super administrateurs', 'Créez et consultez les comptes de super administration.'],
@@ -542,7 +549,40 @@ async function loadEnterprises() {
   const selectedEnterprise = moduleAccessEnterprise.value;
   moduleAccessEnterprise.innerHTML = '<option value="">Sélectionner une entreprise</option>' + result.data.map(enterprise => `<option value="${Number(enterprise.entreprise_id)}">${escapeHtml(enterprise.name)}</option>`).join('');
   if (result.data.some(enterprise => String(enterprise.entreprise_id) === selectedEnterprise)) moduleAccessEnterprise.value = selectedEnterprise;
-  enterpriseList.innerHTML = result.data.length ? result.data.map(enterprise => {
+  loadedEnterprises = result.data;
+  updateDashboardStats(loadedEnterprises);
+  renderEnterpriseTables();
+}
+
+function getEnterpriseStatus(enterprise) {
+  if (Number(enterprise.subscription_active) === 1) {
+    return {label: Number(enterprise.subscription_is_lifetime) === 1 ? 'Actif sans limite' : 'Abonnement actif', className: 'active'};
+  }
+  if (Number(enterprise.subscription_expired) === 1 || Number(enterprise.trial_expired) === 1) {
+    return {label: 'Expiré', className: 'expired'};
+  }
+  if (Number(enterprise.trial_active) === 1) return {label: 'Essai en cours', className: 'trial'};
+  return {label: 'Inactif', className: 'inactive'};
+}
+
+function updateDashboardStats(enterprises) {
+  document.getElementById('dashboard-total').textContent = enterprises.length;
+  document.getElementById('dashboard-active').textContent = enterprises.filter(enterprise => Number(enterprise.subscription_active) === 1).length;
+  document.getElementById('dashboard-trials').textContent = enterprises.filter(enterprise => Number(enterprise.trial_active) === 1).length;
+  document.getElementById('dashboard-inactive').textContent = enterprises.filter(enterprise => {
+    return Number(enterprise.subscription_active) !== 1 && Number(enterprise.trial_active) !== 1;
+  }).length;
+}
+
+function renderEnterpriseTables() {
+  const query = adminSearch.value.trim().toLocaleLowerCase('fr');
+  const enterprises = loadedEnterprises.filter(enterprise => {
+    const status = getEnterpriseStatus(enterprise).label;
+    const searchable = [enterprise.name, enterprise.email, datasetSectors[enterprise.activity_type], enterprise.activity_type, status]
+      .filter(Boolean).join(' ').toLocaleLowerCase('fr');
+    return searchable.includes(query);
+  });
+  enterpriseList.innerHTML = enterprises.length ? enterprises.map(enterprise => {
     const active = Number(enterprise.subscription_active) === 1;
     const trialActive = Number(enterprise.trial_active) === 1;
     const trialDays = Number(enterprise.trial_days_remaining) || 0;
@@ -562,8 +602,17 @@ async function loadEnterprises() {
           ? '<span class="status danger">Essai expiré</span>'
           : '<span class="status danger">Désactivée</span>';
     const statusAction = active ? 'Désactiver' : subscriptionExpired ? 'Renouveler' : 'Activer';
-    return `<tr><td><strong>${escapeHtml(enterprise.name)}</strong></td><td>${escapeHtml(datasetSectors[enterprise.activity_type] || 'Autres secteurs')}</td><td>${escapeHtml(enterprise.email || '—')}</td><td>${escapeHtml(enterprise.created_at)}</td><td>${statusMarkup}</td><td><button class="status-button ${active ? 'deactivate' : 'activate'}" data-enterprise-id="${Number(enterprise.entreprise_id)}" data-enterprise-name="${escapeHtml(enterprise.name)}" data-next-status="${active ? 0 : 1}">${statusAction}</button></td><td><form class="branch-limit-form" data-enterprise-limit-form="${Number(enterprise.entreprise_id)}"><span>${Number(enterprise.succursales_count)} /</span><input name="max_succursales" type="number" min="2" step="1" required aria-label="Nombre maximal de succursales pour ${escapeHtml(enterprise.name)}" value="${Math.max(2, Number(enterprise.max_succursales))}"><button type="submit">Enregistrer</button></form></td><td><button class="text-button" data-modules-enterprise="${Number(enterprise.entreprise_id)}">${enterprise.modules_autorises.length} modules autorisés</button></td><td class="enterprise-delete-column"><button class="status-button deactivate" data-enterprise-delete="${Number(enterprise.entreprise_id)}" data-enterprise-name="${escapeHtml(enterprise.name)}" aria-label="Supprimer l’entreprise ${escapeHtml(enterprise.name)}" title="Supprimer définitivement cette entreprise">Supprimer</button></td></tr>`;
-  }).join('') : '<tr><td colspan="9">Aucune entreprise enregistrée.</td></tr>';
+    return `<tr><td><strong>${escapeHtml(enterprise.name)}</strong></td><td>${escapeHtml(datasetSectors[enterprise.activity_type] || 'Autres secteurs')}</td><td>${escapeHtml(enterprise.email || '—')}</td><td>${escapeHtml(enterprise.created_at)}</td><td>${statusMarkup}</td><td><button class="status-button ${active ? 'deactivate' : 'activate'}" data-enterprise-id="${Number(enterprise.entreprise_id)}" data-enterprise-name="${escapeHtml(enterprise.name)}" data-next-status="${active ? 0 : 1}">${statusAction}</button></td><td><form class="branch-limit-form" data-enterprise-limit-form="${Number(enterprise.entreprise_id)}"><span>${Number(enterprise.succursales_count)} /</span><input name="max_succursales" type="number" min="2" step="1" required aria-label="Nombre maximal de succursales pour ${escapeHtml(enterprise.name)}" value="${Math.max(2, Number(enterprise.max_succursales))}"><button type="submit">Enregistrer</button></form></td><td><button class="text-button" data-modules-enterprise="${Number(enterprise.entreprise_id)}">${(enterprise.modules_autorises || []).length} modules autorisés</button></td><td class="enterprise-delete-column"><button class="status-button deactivate" data-enterprise-delete="${Number(enterprise.entreprise_id)}" data-enterprise-name="${escapeHtml(enterprise.name)}" aria-label="Supprimer l’entreprise ${escapeHtml(enterprise.name)}" title="Supprimer définitivement cette entreprise">Supprimer</button></td></tr>`;
+  }).join('') : '<tr><td colspan="9">Aucune entreprise correspondante.</td></tr>';
+
+  const dashboardEnterprises = query ? enterprises : enterprises.slice(0, 5);
+  document.getElementById('dashboard-enterprise-caption').textContent = query
+    ? `${enterprises.length} résultat${enterprises.length > 1 ? 's' : ''} pour « ${adminSearch.value.trim()} ».`
+    : 'Aperçu des entreprises enregistrées sur la plateforme.';
+  dashboardEnterpriseList.innerHTML = dashboardEnterprises.length ? dashboardEnterprises.map(enterprise => {
+    const status = getEnterpriseStatus(enterprise);
+    return `<tr><td><strong>${escapeHtml(enterprise.name)}</strong></td><td>${escapeHtml(datasetSectors[enterprise.activity_type] || 'Autres secteurs')}</td><td>${escapeHtml(enterprise.email || '—')}</td><td>${formatEnterpriseDate(enterprise.created_at)}</td><td><span class="dashboard-status dashboard-status--${status.className}">${status.label}</span></td></tr>`;
+  }).join('') : '<tr><td colspan="5">Aucune entreprise correspondante.</td></tr>';
 }
 
 enterpriseList.addEventListener('submit', async event => {
@@ -638,6 +687,9 @@ async function loadCurrencies() {
 async function loadAdminProfile() {
   const result = await requestJson('../backend/public/auth.php?action=me');
   currentSuperAdminId = Number(result.data.id);
+  const displayName = result.data.full_name || result.data.email || 'Super administrateur';
+  document.getElementById('admin-user-name').textContent = displayName;
+  document.querySelector('.admin-user-avatar').textContent = displayName.trim().charAt(0).toLocaleUpperCase('fr');
   const localLanguage = localStorage.getItem('westock-language');
   window.setInterfaceLanguage?.(localLanguage || result.data.preferred_language || 'fr');
   if (localLanguage && localLanguage !== result.data.preferred_language) {
@@ -803,16 +855,25 @@ document.querySelectorAll('[data-admin-view]').forEach(button => {
   button.addEventListener('click', () => setAdminView(button.dataset.adminView));
 });
 
+adminSearch.addEventListener('input', renderEnterpriseTables);
+adminSearch.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && adminSearch.value.trim()) setAdminView('enterprises');
+});
+
 // Une soumission classique revient directement sur le module des monnaies.
 const savedCurrency = new URLSearchParams(window.location.search).get('monnaie') === 'enregistree';
-setAdminView(savedCurrency ? 'currencies' : window.location.hash.slice(1) || 'enterprises', false);
+setAdminView(savedCurrency ? 'currencies' : window.location.hash.slice(1) || 'dashboard', false);
 if (savedCurrency) {
   notify('La monnaie a été enregistrée.');
   window.history.replaceState({}, document.title, `${window.location.pathname}#currencies`);
 }
 
 // Charge les deux listes au démarrage de la page d'administration.
-loadEnterprises().catch(error => { enterpriseList.innerHTML = `<tr><td colspan="9">${escapeHtml(error.message)}</td></tr>`; });
+loadEnterprises().catch(error => {
+  enterpriseList.innerHTML = `<tr><td colspan="9">${escapeHtml(error.message)}</td></tr>`;
+  dashboardEnterpriseList.innerHTML = `<tr><td colspan="5">${escapeHtml(error.message)}</td></tr>`;
+  notify(error.message);
+});
 loadRegistrationNotificationEmail().catch(error => notify(error.message));
 loadAdminProfile().then(() => loadSuperAdmins()).catch(error => {
   superAdminList.innerHTML = `<tr><td colspan="5">${escapeHtml(error.message)}</td></tr>`;

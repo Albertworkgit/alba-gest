@@ -79,6 +79,9 @@ function LoginPage() {
           </p>
         </div>
       </section>
+      <footer className="auth-login-copyright">
+        ALBERT WORK Tous droits réservés © 2026 · <span data-app-version>Version en cours…</span>
+      </footer>
     </main>
   );
 }

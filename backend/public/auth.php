@@ -521,6 +521,14 @@ try {
         JsonResponse::send(['success' => true, 'data' => ['language' => $language]]);
     }
 
+    if ($action === 'preferred-print-paper' && $method === 'PUT') {
+        $actor = AuthGuard::requireAuthenticated();
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        if (!is_array($body)) JsonResponse::error('Corps JSON invalide.', 400);
+        $paper = $service->setPreferredPrintPaper($actor, (string) ($body['paper'] ?? ''));
+        JsonResponse::send(['success' => true, 'data' => ['paper' => $paper]]);
+    }
+
     if ($action === 'register' && $method === 'POST') {
         $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
         $registration = $service->registerEnterprise($body);
