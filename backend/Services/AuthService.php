@@ -346,7 +346,7 @@ final class AuthService
         $logoColumn = $companyColumn('logo', 'enterprise_logo');
         $stampColumn = $companyColumn('cachet', 'enterprise_cachet');
         // Charge le nom de l'entreprise et de la succursale depuis la base, pas depuis le navigateur.
-        $statement = $this->db->prepare('SELECT u.full_name, u.username, u.email, u.succursale_id, u.preferred_language, u.interface_theme, s.est_sucursal_mere AS is_main_branch, s.qr_codes_enabled AS branch_qr_codes_enabled, s.vente_services_autorisee AS branch_service_sales_enabled, r.role_name, r.permissions, e.name AS enterprise_name, e.activity_type AS enterprise_activity_type, e.theme_color AS enterprise_theme_color, e.qr_codes_enabled AS enterprise_qr_codes_enabled, e.email AS enterprise_email, e.phone AS enterprise_phone, e.address AS enterprise_address, e.vente_services_autorisee AS enterprise_service_sales_enabled, ' . EnterpriseTrial::selectSql() . ', ' . $rccmColumn . ', ' . $postalBoxColumn . ', ' . $logoColumn . ', ' . $stampColumn . ', s.name AS branch_name, (SELECT MIN(first_user.user_id) FROM users first_user WHERE first_user.entreprise_id = u.entreprise_id) AS first_user_id FROM users u INNER JOIN roles r ON r.role_id = u.role_id AND r.entreprise_id = u.entreprise_id INNER JOIN entreprises e ON e.entreprise_id = u.entreprise_id LEFT JOIN succursales s ON s.succursale_id = u.succursale_id AND s.entreprise_id = u.entreprise_id WHERE u.user_id = ? AND u.entreprise_id = ? AND u.is_active = 1 LIMIT 1');
+        $statement = $this->db->prepare('SELECT u.full_name, u.username, u.email, u.succursale_id, u.preferred_language, u.preferred_print_paper, u.interface_theme, s.est_sucursal_mere AS is_main_branch, s.qr_codes_enabled AS branch_qr_codes_enabled, s.vente_services_autorisee AS branch_service_sales_enabled, r.role_name, r.permissions, e.name AS enterprise_name, e.activity_type AS enterprise_activity_type, e.theme_color AS enterprise_theme_color, e.qr_codes_enabled AS enterprise_qr_codes_enabled, e.email AS enterprise_email, e.phone AS enterprise_phone, e.address AS enterprise_address, e.vente_services_autorisee AS enterprise_service_sales_enabled, ' . EnterpriseTrial::selectSql() . ', ' . $rccmColumn . ', ' . $postalBoxColumn . ', ' . $logoColumn . ', ' . $stampColumn . ', s.name AS branch_name, (SELECT MIN(first_user.user_id) FROM users first_user WHERE first_user.entreprise_id = u.entreprise_id) AS first_user_id FROM users u INNER JOIN roles r ON r.role_id = u.role_id AND r.entreprise_id = u.entreprise_id INNER JOIN entreprises e ON e.entreprise_id = u.entreprise_id LEFT JOIN succursales s ON s.succursale_id = u.succursale_id AND s.entreprise_id = u.entreprise_id WHERE u.user_id = ? AND u.entreprise_id = ? AND u.is_active = 1 LIMIT 1');
         $statement->bind_param('ii', $userId, $enterpriseId);
         $statement->execute();
         $profile = $statement->get_result()->fetch_assoc() ?: [];
@@ -444,6 +444,33 @@ final class AuthService
         }
         $_SESSION['auth']['preferred_language'] = $language;
         return $language;
+    }
+
+    public function setPreferredPrintPaper(array $actor, string $paper): string
+    {
+        if (($actor['type'] ?? '') !== 'user') {
+            throw new RuntimeException('Cette préférence est réservée aux comptes entreprise.');
+        }
+        if (!in_array($paper, ['a4', '58mm', '80mm'], true)) {
+            throw new RuntimeException('Format d’impression non pris en charge.');
+        }
+
+        $userId = (int) ($actor['id'] ?? 0);
+        $enterpriseId = (int) ($actor['entreprise_id'] ?? 0);
+        $statement = $this->db->prepare('UPDATE users SET preferred_print_paper = ? WHERE user_id = ? AND entreprise_id = ?');
+        $statement->bind_param('sii', $paper, $userId, $enterpriseId);
+        $statement->execute();
+        if ($statement->affected_rows === 0) {
+            $check = $this->db->prepare('SELECT user_id FROM users WHERE user_id = ? AND entreprise_id = ? LIMIT 1');
+            $check->bind_param('ii', $userId, $enterpriseId);
+            $check->execute();
+            if (!$check->get_result()->fetch_assoc()) {
+                throw new RuntimeException('Compte introuvable.');
+            }
+        }
+
+        $_SESSION['auth']['preferred_print_paper'] = $paper;
+        return $paper;
     }
 
     // Vérifie le mot de passe actuel avant de le remplacer par un hash sécurisé.
@@ -864,7 +891,7 @@ final class AuthService
         $this->db->begin_transaction();
         try {
             // L’entreprise reste inactive, mais son essai gratuit commence dès sa création.
-            $themeColor = $activityType === 'pharmaceutical' ? 'green' : 'teal';
+            $themeColor = $activityType === 'pharmaceutical' ? 'green' : 'blue';
             $enterprise = $this->db->prepare('INSERT INTO entreprises (name, activity_type, theme_color, email, phone, address, is_active, trial_started_at, trial_duration_days) VALUES (?, ?, ?, ?, ?, ?, 0, NOW(), ?)');
             $enterprise->bind_param('ssssssi', $name, $activityType, $themeColor, $email, $phone, $address, $trialDurationDays);
             $enterprise->execute();

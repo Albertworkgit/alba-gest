@@ -40,7 +40,7 @@ function RegisterPage() {
             <p><strong>Après l’essai</strong><small>Le super administrateur devra activer votre entreprise pour continuer.</small></p>
           </div>
         </div>
-        <p className="auth-copyright">ALBERT WORK · Solution de gestion</p>
+        <p className="auth-copyright">ALBERT WORK · Solution de gestion · <span data-app-version>Version en cours…</span></p>
       </section>
       <section className="register-card">
         <div className="register-brand"><span>A</span>ALBA-GEST</div>

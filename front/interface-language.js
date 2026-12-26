@@ -173,6 +173,12 @@
     ["Rapports complets", "Complete reports", "Ripoti kamili", "Raporo mobimba", "Lipoota enzijuvu"],
     ["Totaux mieux séparés", "Clearer totals", "Jumla zilizotenganishwa vizuri", "Mitango ekabwani malamu", "Emibalirira egyawuddwamu bulungi"],
     ["Impression optimisée", "Optimized printing", "Uchapishaji ulioboreshwa", "Impression ebongisami", "Okufulumya empapula okulungi"],
+    ["Format d’impression", "Print format", "Muundo wa kuchapisha", "Format ya impression", "Enkola y'okufulumya"],
+    ["Ce format sera proposé par défaut, mais vous pourrez le modifier avant chaque impression. L’imprimante et son pilote doivent prendre en charge le format choisi.", "This format will be suggested by default, but you can change it before each print. Your printer and its driver must support the selected format.", "Muundo huu utapendekezwa kwa chaguo-msingi, lakini unaweza kuubadilisha kabla ya kila uchapishaji. Printa na kiendeshi chake lazima viunge mkono muundo uliochaguliwa.", "Format oyo ekosalelama lokola format ya liboso, kasi okoki kobongola yango liboso ya impression mokomoko. Imprimante mpe pilote na yango esengeli kondima format oyo oponi.", "Enkola eno ejja kuweebwa nga eyabulijjo, naye osobola okugikyusa nga tonnafulumya buli mulundi. Printer ne driver yaayo biteekwa okuwagira enkola eno."],
+    ["Format proposé par défaut", "Suggested default format", "Muundo chaguo-msingi unaopendekezwa", "Format ya liboso oyo epesami", "Enkola eyabulijjo eteeseddwa"],
+    ["Rouleau thermique 58 mm", "58 mm thermal roll", "Rola ya joto ya mm 58", "Rouleau thermique 58 mm", "58 mm thermal roll"],
+    ["Rouleau thermique 80 mm", "80 mm thermal roll", "Rola ya joto ya mm 80", "Rouleau thermique 80 mm", "80 mm thermal roll"],
+    ["Enregistrer le format", "Save format", "Hifadhi muundo", "Bomba format", "Tereka enkola"],
     ["Stock sous le seuil minimum", "Stock below minimum threshold", "Hifadhi chini ya kiwango cha chini", "Stock na nse ya ndelo ya nse", "Stock eri wansi w'ekkomo"],
     ["Produit", "Product", "Bidhaa", "Eloko", "Ekintu"],
     ["Succursale", "Branch", "Tawi", "Filiale", "Itabi"],
@@ -377,10 +383,12 @@
     wrapper.className = 'interface-language-control';
     wrapper.append(select);
     const topActions = document.querySelector('.top-actions');
+    const adminTopActions = document.querySelector('.admin-top-actions');
     const adminTop = document.querySelector('.admin-top');
     const authHeader = document.querySelector('.auth-simple-header');
     const registerBrand = document.querySelector('.register-brand');
     if (topActions) topActions.prepend(wrapper);
+    else if (adminTopActions) adminTopActions.insertBefore(wrapper, adminTopActions.querySelector('button'));
     else if (adminTop) adminTop.insertBefore(wrapper, adminTop.querySelector('button'));
     else if (authHeader) authHeader.append(wrapper);
     else if (registerBrand) registerBrand.append(wrapper);

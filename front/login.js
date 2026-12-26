@@ -28,6 +28,7 @@ form.addEventListener('submit', async event => {
     if (!response.ok || !result.success) {
       throw new Error(result.message || 'Connexion impossible.');
     }
+    sessionStorage.removeItem('westock-access-period-banner-started-at');
     const paymentInvoiceId = Number(new URLSearchParams(window.location.search).get('payment_invoice') || 0);
     if (Number.isSafeInteger(paymentInvoiceId) && paymentInvoiceId > 0) {
       const appUrl = new URL('index.html', window.location.href);

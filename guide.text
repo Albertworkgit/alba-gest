@@ -52,11 +52,22 @@ des champs telephone pour les numeros normalises. Appliquer ces migrations avant
 d'utiliser la gestion des dettes. La migration 054 rend facultative l'ancienne
 colonne abbreviation des unites de mesure, apres migration de ses valeurs vers
 symbole; l'appliquer aux bases qui conservent cette ancienne colonne.
+La migration 057 adopte le bleu comme thème par défaut des entreprises non
+pharmaceutiques et conserve le vert pour les pharmacies. Elle convertit aussi
+l'ancien thème turquoise par défaut des entreprises existantes en bleu; les
+préférences personnelles des utilisateurs ne sont pas modifiées.
 Dans le deploiement Docker Coolify, les migrations en attente sont appliquees
 au demarrage du conteneur avant Apache. Les bases existantes a la version 053
 sont reconnues automatiquement; pour une autre version sans historique, definir
 DB_MIGRATION_BASELINE dans Coolify apres avoir verifie la derniere migration
 deja appliquee.
+La version affichee dans les pieds de page indique la version semantique du
+frontend et la date du build, sans afficher de hash Git. Docker utilise
+APP_BUILD_DATE ou SOURCE_DATE_EPOCH si l'un de ces build-args est fourni; sinon,
+il genere la date a chaque creation d'image.
+L'avis d'acces reste visible pour les essais et les abonnements ayant au plus
+60 jours restants. Pour un abonnement actif de plus de 60 jours ou illimite,
+l'avis est affiche pendant cinq minutes une seule fois par session de connexion.
 
 Les rapports PDF utilisent FPDF. Apres avoir installe Composer, executer
 `composer install` a la racine du projet pour installer cette dependance. Les
@@ -243,6 +254,13 @@ Administration de l'entreprise
   - Parametres : mettre a jour le profil personnel et le mot de passe. Un
     administrateur d'entreprise peut aussi modifier les coordonnees de
     l'entreprise et ses images de logo/cachet si ces champs sont disponibles.
+    Avant chaque impression, selectionner le format requis : A4; rouleau
+    thermique 57, 58, 80 ou 110 mm; etiquette 40 x 30, 50 x 30 ou
+    100 x 150 mm; ou format personnalise a largeur et hauteur fixes entre
+    10 et 2000 mm.
+    Le format prefere de l'utilisateur est indique comme suggestion lorsqu'il
+    est disponible. Selectionner ensuite l'imprimante dans la boite de
+    dialogue du navigateur; son pilote doit prendre en charge le format choisi.
 
 Rapports et apparence
   Les vues qui le permettent proposent des filtres par date et recherche, un
